@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 4: Game Layout
+// BORROW MAGNET GARDENS - Phase 5: Seed Creation
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -89,6 +89,7 @@ const gameState = {
   selectedLevel: 1,
   unlockedLevel: 1, // Level 2 is locked initially
   soundEnabled: true,
+  seeds: [],
 };
 
 let audioCtx = null;
@@ -143,8 +144,33 @@ level2Btn.addEventListener("click", () => {
   playClickSound();
 });
 
+/**
+ * Create a seed object with unique identity, color, and movement physics.
+ */
+function createSeed(template) {
+  return {
+    id: template.id,
+    x: template.x,
+    y: template.y,
+    vx: 0,
+    vy: 0,
+    radius: template.radius,
+    color: template.color,
+    planted: false,
+  };
+}
+
+/**
+ * Initialize active level objects.
+ */
+function initLevel(levelNum) {
+  const layout = LEVEL_LAYOUTS[levelNum] || LEVEL_LAYOUTS[1];
+  gameState.seeds = layout.seeds.map(createSeed);
+}
+
 playBtn.addEventListener("click", () => {
   playClickSound();
+  initLevel(gameState.selectedLevel);
   gameState.screen = "playing";
   startScreen.classList.add("hidden");
 });
@@ -363,25 +389,79 @@ function drawLevelLayout(levelNum) {
     ctx.fillText(plot.id, plot.x, plot.y);
     ctx.restore();
   }
+}
 
-  // Draw seed starting positions
-  for (const seed of layout.seeds) {
+/**
+ * Update seed movement physics (velocity, damping, and play-area bounds).
+ */
+function updateSeeds(dt) {
+  const damping = Math.pow(0.92, dt * 60);
+  const minX = PLAY_AREA.x + 4;
+  const maxX = PLAY_AREA.x + PLAY_AREA.width - 4;
+  const minY = PLAY_AREA.y + 4;
+  const maxY = PLAY_AREA.y + PLAY_AREA.height - 4;
+
+  for (const seed of gameState.seeds) {
+    if (seed.planted) continue;
+
+    seed.x += seed.vx * dt;
+    seed.y += seed.vy * dt;
+    seed.vx *= damping;
+    seed.vy *= damping;
+
+    if (Math.abs(seed.vx) < 0.5) seed.vx = 0;
+    if (Math.abs(seed.vy) < 0.5) seed.vy = 0;
+
+    if (seed.x - seed.radius < minX) {
+      seed.x = minX + seed.radius;
+      seed.vx *= -0.5;
+    } else if (seed.x + seed.radius > maxX) {
+      seed.x = maxX - seed.radius;
+      seed.vx *= -0.5;
+    }
+
+    if (seed.y - seed.radius < minY) {
+      seed.y = minY + seed.radius;
+      seed.vy *= -0.5;
+    } else if (seed.y + seed.radius > maxY) {
+      seed.y = maxY - seed.radius;
+      seed.vy *= -0.5;
+    }
+  }
+}
+
+/**
+ * Draw all active seeds with metallic rim and clear identity badge.
+ */
+function drawSeeds() {
+  for (const seed of gameState.seeds) {
     ctx.save();
+    // Outer soft glow
     ctx.beginPath();
-    ctx.arc(seed.x, seed.y, seed.radius + 4, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.arc(seed.x, seed.y, seed.radius + 5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
     ctx.fill();
 
+    // Seed body
     ctx.beginPath();
     ctx.arc(seed.x, seed.y, seed.radius, 0, Math.PI * 2);
     ctx.fillStyle = seed.color;
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.strokeStyle = "#1b2e22";
     ctx.stroke();
 
-    ctx.fillStyle = "#1b2e22";
-    ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    // Highlight
+    ctx.beginPath();
+    ctx.arc(seed.x - seed.radius * 0.3, seed.y - seed.radius * 0.3, seed.radius * 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.fill();
+
+    // Identity label
+    ctx.fillStyle = "#142219";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
     ctx.fillText(seed.id, seed.x, seed.y + 1);
     ctx.restore();
   }
@@ -395,6 +475,7 @@ function render() {
 
   if (gameState.screen === "playing") {
     drawLevelLayout(gameState.selectedLevel);
+    drawSeeds();
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -408,7 +489,16 @@ function render() {
   }
 }
 
-function gameLoop() {
+let lastTime = performance.now();
+
+function gameLoop(now = performance.now()) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (gameState.screen === "playing") {
+    updateSeeds(dt);
+  }
+
   render();
   requestAnimationFrame(gameLoop);
 }
