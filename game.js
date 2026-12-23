@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 12: Repulsion Physics
+// BORROW MAGNET GARDENS - Phase 13: Seed Movement
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -527,6 +527,50 @@ function updateSeeds(dt) {
     } else if (seed.y + seed.radius > maxY) {
       seed.y = maxY - seed.radius;
       seed.vy *= -0.5;
+    }
+  }
+
+  resolveSeedCollisions();
+}
+
+/**
+ * Prevent unplanted seeds from overlapping each other.
+ */
+function resolveSeedCollisions() {
+  const seeds = gameState.seeds;
+  for (let i = 0; i < seeds.length; i++) {
+    const a = seeds[i];
+    if (a.planted) continue;
+
+    for (let j = i + 1; j < seeds.length; j++) {
+      const b = seeds[j];
+      if (b.planted) continue;
+
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius + 2;
+
+      if (dist > 0.001 && dist < minDist) {
+        const overlap = (minDist - dist) * 0.5;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        // Gentle elastic impulse exchange
+        const relVx = a.vx - b.vx;
+        const relVy = a.vy - b.vy;
+        const impact = relVx * nx + relVy * ny;
+        if (impact > 0) {
+          a.vx -= impact * nx * 0.6;
+          a.vy -= impact * ny * 0.6;
+          b.vx += impact * nx * 0.6;
+          b.vy += impact * ny * 0.6;
+        }
+      }
     }
   }
 }
