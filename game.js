@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 17: Level 1 Tutorial
+// BORROW MAGNET GARDENS - Phase 18: Level 1 Gameplay
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -480,6 +480,7 @@ function checkSeedPlotCollisions() {
           seed.vy = 0;
           plot.filled = true;
           gameState.plantedCount += 1;
+          setStatusMessage(`Seed ${seed.id} planted in matching Plot ${plot.id}! ✓`, 1.8);
           playClickSound();
         } else {
           // Reject non-matching seed with a gentle bounce
@@ -489,6 +490,7 @@ function checkSeedPlotCollisions() {
           seed.y = plot.y + ny * (plot.radius + seed.radius * 0.5);
           seed.vx = nx * 120;
           seed.vy = ny * 120;
+          setStatusMessage(`Invalid: Seed ${seed.id} does not match Plot ${plot.id}!`, 1.5);
         }
       }
     }
