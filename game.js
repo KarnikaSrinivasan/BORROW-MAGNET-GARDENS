@@ -1,7 +1,48 @@
-// BORROW MAGNET GARDENS - Phase 2: Game Start Screen
+// BORROW MAGNET GARDENS - Phase 3: Game Environment
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
+
+const PLAY_AREA = {
+  x: 56,
+  y: 64,
+  width: 848,
+  height: 424,
+  radius: 16,
+};
+
+const DECOR_FLOWERS = [
+  { x: 26, y: 34, color: "#ff8a80" },
+  { x: 932, y: 38, color: "#ffd54f" },
+  { x: 28, y: 510, color: "#80d8ff" },
+  { x: 930, y: 506, color: "#ff80ab" },
+  { x: 26, y: 260, color: "#ffd54f" },
+  { x: 934, y: 280, color: "#ff8a80" },
+];
+
+const DECOR_BUSHES = [
+  { x: 24, y: 140, r: 16 },
+  { x: 26, y: 390, r: 18 },
+  { x: 934, y: 155, r: 17 },
+  { x: 932, y: 400, r: 16 },
+  { x: 180, y: 516, r: 15 },
+  { x: 780, y: 516, r: 15 },
+];
+
+const SOIL_SPECKS = [
+  { x: 140, y: 120, r: 2.2 },
+  { x: 270, y: 180, r: 1.8 },
+  { x: 420, y: 110, r: 2.5 },
+  { x: 590, y: 160, r: 2.0 },
+  { x: 740, y: 130, r: 2.3 },
+  { x: 190, y: 310, r: 2.1 },
+  { x: 350, y: 260, r: 1.7 },
+  { x: 520, y: 330, r: 2.4 },
+  { x: 680, y: 290, r: 1.9 },
+  { x: 810, y: 360, r: 2.2 },
+  { x: 260, y: 420, r: 2.0 },
+  { x: 620, y: 430, r: 2.3 },
+];
 
 const startScreen = document.getElementById("startScreen");
 const instructionsModal = document.getElementById("instructionsModal");
@@ -97,28 +138,139 @@ soundBtn.addEventListener("click", () => {
 });
 
 /**
- * Draw the garden grid background.
+ * Draw a rounded rectangle path.
+ */
+function drawRoundedRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/**
+ * Draw decorative flower.
+ */
+function drawFlower(x, y, petalColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = petalColor;
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * Math.PI * 2) / 5;
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * 5, Math.sin(angle) * 5, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#fff176";
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draw decorative garden bush.
+ */
+function drawBush(x, y, r) {
+  ctx.fillStyle = "#1b5e20";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#2e7d32";
+  ctx.beginPath();
+  ctx.arc(x - r * 0.25, y - r * 0.2, r * 0.7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Draw the complete single-screen garden environment:
+ * grass, garden borders, soil playing area, and decorations.
  */
 function drawBackground() {
-  ctx.fillStyle = "#16261c";
+  // 1. Lush grass base
+  const grassGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grassGrad.addColorStop(0, "#234d2c");
+  grassGrad.addColorStop(1, "#193820");
+  ctx.fillStyle = grassGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.strokeStyle = "rgba(129, 199, 132, 0.08)";
-  ctx.lineWidth = 1;
-  const gridSize = 40;
+  // Subtle grass stripes
+  ctx.fillStyle = "rgba(129, 199, 132, 0.05)";
+  for (let x = 0; x < canvas.width; x += 60) {
+    ctx.fillRect(x, 0, 30, canvas.height);
+  }
 
-  for (let x = 0; x <= canvas.width; x += gridSize) {
+  // 2. Outer wooden/stone garden border around the playing area
+  drawRoundedRect(
+    PLAY_AREA.x - 8,
+    PLAY_AREA.y - 8,
+    PLAY_AREA.width + 16,
+    PLAY_AREA.height + 16,
+    PLAY_AREA.radius + 4
+  );
+  ctx.fillStyle = "#5d4037";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#8d6e63";
+  ctx.stroke();
+
+  // 3. Clear soil playing area
+  drawRoundedRect(
+    PLAY_AREA.x,
+    PLAY_AREA.y,
+    PLAY_AREA.width,
+    PLAY_AREA.height,
+    PLAY_AREA.radius
+  );
+  const soilGrad = ctx.createLinearGradient(0, PLAY_AREA.y, 0, PLAY_AREA.y + PLAY_AREA.height);
+  soilGrad.addColorStop(0, "#3b2a20");
+  soilGrad.addColorStop(1, "#2c1e16");
+  ctx.fillStyle = soilGrad;
+  ctx.fill();
+
+  // Subtle garden bed grid lines inside soil
+  ctx.save();
+  drawRoundedRect(PLAY_AREA.x, PLAY_AREA.y, PLAY_AREA.width, PLAY_AREA.height, PLAY_AREA.radius);
+  ctx.clip();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+  ctx.lineWidth = 1;
+  const cell = 53;
+  for (let x = PLAY_AREA.x + cell; x < PLAY_AREA.x + PLAY_AREA.width; x += cell) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
+    ctx.moveTo(x, PLAY_AREA.y);
+    ctx.lineTo(x, PLAY_AREA.y + PLAY_AREA.height);
+    ctx.stroke();
+  }
+  for (let y = PLAY_AREA.y + cell; y < PLAY_AREA.y + PLAY_AREA.height; y += cell) {
+    ctx.beginPath();
+    ctx.moveTo(PLAY_AREA.x, y);
+    ctx.lineTo(PLAY_AREA.x + PLAY_AREA.width, y);
     ctx.stroke();
   }
 
-  for (let y = 0; y <= canvas.height; y += gridSize) {
+  // Soil pebbles/specks
+  ctx.fillStyle = "rgba(215, 204, 200, 0.14)";
+  for (const speck of SOIL_SPECKS) {
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
+    ctx.arc(speck.x, speck.y, speck.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 4. Background decorations (bushes & flowers outside the playing area)
+  for (const bush of DECOR_BUSHES) {
+    drawBush(bush.x, bush.y, bush.r);
+  }
+  for (const flower of DECOR_FLOWERS) {
+    drawFlower(flower.x, flower.y, flower.color);
   }
 }
 
@@ -131,9 +283,13 @@ function render() {
   if (gameState.screen === "playing") {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#a5d6a7";
-    ctx.font = "bold 28px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillText(`Level ${gameState.selectedLevel} Ready`, canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = "rgba(232, 245, 233, 0.85)";
+    ctx.font = "bold 20px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText(
+      `Level ${gameState.selectedLevel} — Garden Playing Area Ready`,
+      canvas.width / 2,
+      34
+    );
   }
 }
 
