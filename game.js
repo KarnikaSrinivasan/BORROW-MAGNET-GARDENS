@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 3: Game Environment
+// BORROW MAGNET GARDENS - Phase 4: Game Layout
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -43,6 +43,37 @@ const SOIL_SPECKS = [
   { x: 260, y: 420, r: 2.0 },
   { x: 620, y: 430, r: 2.3 },
 ];
+
+const LEVEL_LAYOUTS = {
+  1: {
+    name: "Sprout Courtyard",
+    seeds: [
+      { id: "A", x: 135, y: 155, radius: 14, color: "#ffd54f" },
+      { id: "B", x: 135, y: 276, radius: 14, color: "#80d8ff" },
+      { id: "C", x: 135, y: 397, radius: 14, color: "#ff8a80" },
+    ],
+    plots: [
+      { id: "A", x: 825, y: 155, radius: 26, color: "#ffd54f" },
+      { id: "B", x: 825, y: 276, radius: 26, color: "#80d8ff" },
+      { id: "C", x: 825, y: 397, radius: 26, color: "#ff8a80" },
+    ],
+  },
+  2: {
+    name: "Iron Greenhouse",
+    seeds: [
+      { id: "A", x: 135, y: 135, radius: 14, color: "#ffd54f" },
+      { id: "B", x: 135, y: 230, radius: 14, color: "#80d8ff" },
+      { id: "C", x: 135, y: 325, radius: 14, color: "#ff8a80" },
+      { id: "D", x: 135, y: 420, radius: 14, color: "#b388ff" },
+    ],
+    plots: [
+      { id: "A", x: 825, y: 420, radius: 25, color: "#ffd54f" },
+      { id: "B", x: 825, y: 135, radius: 25, color: "#80d8ff" },
+      { id: "C", x: 825, y: 325, radius: 25, color: "#ff8a80" },
+      { id: "D", x: 825, y: 230, radius: 25, color: "#b388ff" },
+    ],
+  },
+};
 
 const startScreen = document.getElementById("startScreen");
 const instructionsModal = document.getElementById("instructionsModal");
@@ -275,18 +306,102 @@ function drawBackground() {
 }
 
 /**
+ * Draw garden sections, seed starting positions, and matching destination plots.
+ */
+function drawLevelLayout(levelNum) {
+  const layout = LEVEL_LAYOUTS[levelNum] || LEVEL_LAYOUTS[1];
+
+  // Divide garden into 3 clear sections: Nursery (left), Magnet Field (center), Plots (right)
+  const leftDividerX = PLAY_AREA.x + 150;
+  const rightDividerX = PLAY_AREA.x + PLAY_AREA.width - 150;
+
+  ctx.save();
+  ctx.setLineDash([8, 8]);
+  ctx.strokeStyle = "rgba(165, 214, 167, 0.25)";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  ctx.moveTo(leftDividerX, PLAY_AREA.y + 12);
+  ctx.lineTo(leftDividerX, PLAY_AREA.y + PLAY_AREA.height - 12);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(rightDividerX, PLAY_AREA.y + 12);
+  ctx.lineTo(rightDividerX, PLAY_AREA.y + PLAY_AREA.height - 12);
+  ctx.stroke();
+  ctx.restore();
+
+  // Section labels
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "600 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillStyle = "rgba(232, 245, 233, 0.55)";
+  ctx.fillText("SEED NURSERY", PLAY_AREA.x + 75, PLAY_AREA.y + 22);
+  ctx.fillText("MAGNET FIELD", PLAY_AREA.x + PLAY_AREA.width / 2, PLAY_AREA.y + 22);
+  ctx.fillText("DESTINATION PLOTS", PLAY_AREA.x + PLAY_AREA.width - 75, PLAY_AREA.y + 22);
+
+  // Draw destination plots
+  for (const plot of layout.plots) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(plot.x, plot.y, plot.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(22, 38, 28, 0.65)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = plot.color;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(plot.x, plot.y, plot.radius - 7, 0, Math.PI * 2);
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.stroke();
+
+    ctx.fillStyle = plot.color;
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText(plot.id, plot.x, plot.y);
+    ctx.restore();
+  }
+
+  // Draw seed starting positions
+  for (const seed of layout.seeds) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(seed.x, seed.y, seed.radius + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(seed.x, seed.y, seed.radius, 0, Math.PI * 2);
+    ctx.fillStyle = seed.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1b2e22";
+    ctx.stroke();
+
+    ctx.fillStyle = "#1b2e22";
+    ctx.font = "bold 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText(seed.id, seed.x, seed.y + 1);
+    ctx.restore();
+  }
+}
+
+/**
  * Render the active screen on the canvas.
  */
 function render() {
   drawBackground();
 
   if (gameState.screen === "playing") {
+    drawLevelLayout(gameState.selectedLevel);
+
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "rgba(232, 245, 233, 0.85)";
     ctx.font = "bold 20px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
     ctx.fillText(
-      `Level ${gameState.selectedLevel} — Garden Playing Area Ready`,
+      `Level ${gameState.selectedLevel} — ${LEVEL_LAYOUTS[gameState.selectedLevel].name}`,
       canvas.width / 2,
       34
     );
