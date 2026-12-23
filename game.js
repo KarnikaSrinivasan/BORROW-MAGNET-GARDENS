@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 16: Level 1 Design
+// BORROW MAGNET GARDENS - Phase 17: Level 1 Tutorial
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -971,6 +971,32 @@ function drawSeeds() {
 }
 
 /**
+ * Draw simple on-screen tutorial instructions for Level 1.
+ */
+function drawLevel1Tutorial() {
+  if (gameState.selectedLevel !== 1) return;
+
+  let tip = "Tutorial: Click a magnet (or 1-2 + Enter) to select & borrow its property. Blue (+) attracts, Red (−) repels.";
+  if (gameState.borrowedProperty) {
+    tip = `Tutorial: Holding ${gameState.borrowedProperty.polarity.toUpperCase()}! Click another magnet to transfer it, or press Esc to cancel.`;
+  } else if (gameState.plantedCount > 0) {
+    tip = `Great! ${gameState.plantedCount} / ${gameState.plots.length} seeds planted. Guide the rest into matching plots!`;
+  }
+
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 23, 17, 0.78)";
+  drawRoundedRect(76, PLAY_AREA.y + PLAY_AREA.height - 34, PLAY_AREA.width - 40, 26, 8);
+  ctx.fill();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#c8e6c9";
+  ctx.font = "600 12px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+  ctx.fillText(tip, canvas.width / 2, PLAY_AREA.y + PLAY_AREA.height - 21);
+  ctx.restore();
+}
+
+/**
  * Render the active screen on the canvas.
  */
 function render() {
@@ -980,6 +1006,7 @@ function render() {
     drawLevelLayout(gameState.selectedLevel);
     drawMagnets();
     drawSeeds();
+    drawLevel1Tutorial();
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
