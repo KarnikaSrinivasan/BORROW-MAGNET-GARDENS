@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 8: Borrow Mechanic
+// BORROW MAGNET GARDENS - Phase 9: Mouse Controls
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -103,6 +103,8 @@ const gameState = {
   magnets: [],
   plantedCount: 0,
   borrowedProperty: null, // { sourceId, polarity, strength, range }
+  selectedObject: null, // { type: "magnet" | "seed", id }
+  hoveredObject: null,  // { type: "magnet" | "seed", id }
 };
 
 let audioCtx = null;
@@ -215,6 +217,8 @@ function initLevel(levelNum) {
   gameState.magnets = layout.magnets.map(createMagnet);
   gameState.plantedCount = 0;
   gameState.borrowedProperty = null;
+  gameState.selectedObject = null;
+  gameState.hoveredObject = null;
 }
 
 playBtn.addEventListener("click", () => {
@@ -584,19 +588,55 @@ function handleMagnetBorrowAction(magnet) {
   }
 }
 
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height),
+  };
+}
+
+function findObjectAt(x, y) {
+  for (const magnet of gameState.magnets) {
+    if (Math.hypot(x - magnet.x, y - magnet.y) <= magnet.radius + 10) {
+      return { type: "magnet", obj: magnet };
+    }
+  }
+  for (const seed of gameState.seeds) {
+    if (!seed.planted && Math.hypot(x - seed.x, y - seed.y) <= seed.radius + 8) {
+      return { type: "seed", obj: seed };
+    }
+  }
+  return null;
+}
+
+canvas.addEventListener("mousemove", (e) => {
+  if (gameState.screen !== "playing") {
+    canvas.style.cursor = "default";
+    return;
+  }
+  const { x, y } = getCanvasCoords(e);
+  const hit = findObjectAt(x, y);
+  gameState.hoveredObject = hit ? { type: hit.type, id: hit.obj.id } : null;
+  canvas.style.cursor = hit ? "pointer" : "default";
+});
+
 canvas.addEventListener("click", (e) => {
   if (gameState.screen !== "playing") return;
-  const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;
-  const scaleY = canvas.height / rect.height;
-  const mx = (e.clientX - rect.left) * scaleX;
-  const my = (e.clientY - rect.top) * scaleY;
+  const { x, y } = getCanvasCoords(e);
+  const hit = findObjectAt(x, y);
 
-  for (const magnet of gameState.magnets) {
-    if (Math.hypot(mx - magnet.x, my - magnet.y) <= magnet.radius + 10) {
-      handleMagnetBorrowAction(magnet);
-      break;
-    }
+  if (!hit) {
+    gameState.selectedObject = null;
+    return;
+  }
+
+  gameState.selectedObject = { type: hit.type, id: hit.obj.id };
+
+  if (hit.type === "magnet") {
+    handleMagnetBorrowAction(hit.obj);
+  } else {
+    playClickSound();
   }
 });
 
@@ -661,6 +701,24 @@ function drawMagnets() {
     ctx.strokeStyle = magnet.borrowedFromId ? "#ffd54f" : "#ffffff";
     ctx.stroke();
 
+    // Selection / hover indicator
+    const isSelected =
+      gameState.selectedObject &&
+      gameState.selectedObject.type === "magnet" &&
+      gameState.selectedObject.id === magnet.id;
+    const isHovered =
+      gameState.hoveredObject &&
+      gameState.hoveredObject.type === "magnet" &&
+      gameState.hoveredObject.id === magnet.id;
+
+    if (isSelected || isHovered) {
+      ctx.beginPath();
+      ctx.arc(magnet.x, magnet.y, magnet.radius + 7, 0, Math.PI * 2);
+      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.strokeStyle = isSelected ? "#ffd54f" : "rgba(255, 255, 255, 0.7)";
+      ctx.stroke();
+    }
+
     // Polarity symbol
     ctx.fillStyle = isBorrowedOut ? "#cfd8dc" : "#0d1711";
     ctx.textAlign = "center";
@@ -692,6 +750,24 @@ function drawSeeds() {
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = "#1b2e22";
     ctx.stroke();
+
+    // Selection / hover indicator for seed
+    const isSelected =
+      gameState.selectedObject &&
+      gameState.selectedObject.type === "seed" &&
+      gameState.selectedObject.id === seed.id;
+    const isHovered =
+      gameState.hoveredObject &&
+      gameState.hoveredObject.type === "seed" &&
+      gameState.hoveredObject.id === seed.id;
+
+    if (isSelected || isHovered) {
+      ctx.beginPath();
+      ctx.arc(seed.x, seed.y, seed.radius + 7, 0, Math.PI * 2);
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.strokeStyle = isSelected ? "#ffd54f" : "rgba(255, 255, 255, 0.7)";
+      ctx.stroke();
+    }
 
     // Highlight
     ctx.beginPath();
