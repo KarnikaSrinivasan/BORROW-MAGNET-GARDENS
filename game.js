@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 26: Sound and Animations
+// BORROW MAGNET GARDENS - Phase 27: Pause and Restart
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -1287,6 +1287,18 @@ function render() {
       ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
       ctx.fillStyle = gameState.statusMessage.startsWith("Invalid") ? "#ff8a80" : "#ffd54f";
       ctx.fillText(gameState.statusMessage, canvas.width / 2, canvas.height - 20);
+    }
+
+    if (gameState.screen === "paused") {
+      ctx.save();
+      ctx.fillStyle = "rgba(11, 20, 15, 0.55)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#e8f5e9";
+      ctx.font = "bold 36px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+      ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2);
+      ctx.restore();
     }
   }
 }
