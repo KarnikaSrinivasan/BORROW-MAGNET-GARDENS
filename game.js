@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 13: Seed Movement
+// BORROW MAGNET GARDENS - Phase 14: Property Transfer System
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -105,6 +105,8 @@ const gameState = {
   borrowedProperty: null, // { sourceId, polarity, strength, range }
   selectedObject: null, // { type: "magnet" | "seed", id }
   hoveredObject: null,  // { type: "magnet" | "seed", id }
+  statusMessage: "",
+  statusTimer: 0,
 };
 
 let audioCtx = null;
@@ -219,6 +221,8 @@ function initLevel(levelNum) {
   gameState.borrowedProperty = null;
   gameState.selectedObject = null;
   gameState.hoveredObject = null;
+  gameState.statusMessage = "";
+  gameState.statusTimer = 0;
 }
 
 playBtn.addEventListener("click", () => {
@@ -575,6 +579,11 @@ function resolveSeedCollisions() {
   }
 }
 
+function setStatusMessage(msg, duration = 2.0) {
+  gameState.statusMessage = msg;
+  gameState.statusTimer = duration;
+}
+
 /**
  * Borrow a property from a magnet, transfer a borrowed property to another magnet,
  * or reverse/return a borrowed property back to its original magnet.
@@ -637,7 +646,10 @@ function handleMagnetBorrowAction(magnet) {
     magnet.range = held.range;
     magnet.borrowedFromId = held.sourceId;
     gameState.borrowedProperty = null;
+    setStatusMessage(`Transferred ${held.polarity.toUpperCase()} from ${held.sourceId} → ${magnet.id}`);
     playClickSound();
+  } else {
+    setStatusMessage("Invalid transfer: Target magnet is empty", 1.8);
   }
 }
 
@@ -689,6 +701,9 @@ canvas.addEventListener("click", (e) => {
   if (hit.type === "magnet") {
     handleMagnetBorrowAction(hit.obj);
   } else {
+    if (gameState.borrowedProperty) {
+      setStatusMessage("Invalid transfer: Select a magnet, not a seed", 1.8);
+    }
     playClickSound();
   }
 });
@@ -822,9 +837,10 @@ function drawMagnets() {
     const isAttract = magnet.polarity === "attract";
     const color = isBorrowedOut ? "#78909c" : isAttract ? "#29b6f6" : "#ef5350";
     const symbol = isBorrowedOut ? "∅" : isAttract ? "+" : "−";
+    const ownerTag = magnet.borrowedFromId ? ` [from ${magnet.borrowedFromId}]` : ` [${magnet.id}]`;
     const label = isBorrowedOut
       ? `${magnet.id}: BORROWED`
-      : `${magnet.id}: ${isAttract ? "ATTRACT" : "REPEL"}${magnet.borrowedFromId ? " (T)" : ""}`;
+      : `${magnet.id}: ${isAttract ? "ATTRACT" : "REPEL"}${ownerTag}`;
 
     ctx.save();
     if (!isBorrowedOut) {
@@ -962,6 +978,14 @@ function render() {
       : "Borrowed: None (Click a magnet)";
     ctx.fillStyle = gameState.borrowedProperty ? "#ffd54f" : "#a5d6a7";
     ctx.fillText(heldText, canvas.width - 24, 34);
+
+    // Transfer / validation feedback banner
+    if (gameState.statusTimer > 0 && gameState.statusMessage) {
+      ctx.textAlign = "center";
+      ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+      ctx.fillStyle = gameState.statusMessage.startsWith("Invalid") ? "#ff8a80" : "#ffd54f";
+      ctx.fillText(gameState.statusMessage, canvas.width / 2, canvas.height - 20);
+    }
   }
 }
 
@@ -972,6 +996,9 @@ function gameLoop(now = performance.now()) {
   lastTime = now;
 
   if (gameState.screen === "playing") {
+    if (gameState.statusTimer > 0) {
+      gameState.statusTimer = Math.max(0, gameState.statusTimer - dt);
+    }
     applyMagnetForces(dt);
     updateSeeds(dt);
     checkSeedPlotCollisions();
