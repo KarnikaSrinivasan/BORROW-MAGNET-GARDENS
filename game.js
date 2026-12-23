@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 9: Mouse Controls
+// BORROW MAGNET GARDENS - Phase 12: Repulsion Physics
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -483,8 +483,10 @@ function checkSeedPlotCollisions() {
   }
 }
 
+const MAX_SEED_SPEED = 190;
+
 /**
- * Update seed movement physics (velocity, damping, and play-area bounds).
+ * Update seed movement physics (velocity, speed cap, damping, and play-area bounds).
  */
 function updateSeeds(dt) {
   const damping = Math.pow(0.92, dt * 60);
@@ -495,6 +497,13 @@ function updateSeeds(dt) {
 
   for (const seed of gameState.seeds) {
     if (seed.planted) continue;
+
+    // Cap maximum speed so seeds never move uncontrollably
+    const speed = Math.hypot(seed.vx, seed.vy);
+    if (speed > MAX_SEED_SPEED) {
+      seed.vx = (seed.vx / speed) * MAX_SEED_SPEED;
+      seed.vy = (seed.vy / speed) * MAX_SEED_SPEED;
+    }
 
     seed.x += seed.vx * dt;
     seed.y += seed.vy * dt;
@@ -641,6 +650,89 @@ canvas.addEventListener("click", (e) => {
 });
 
 /**
+ * Cancel an active borrowing operation and restore the source magnet.
+ */
+function cancelBorrowing() {
+  if (!gameState.borrowedProperty) return;
+  const source = gameState.magnets.find((m) => m.id === gameState.borrowedProperty.sourceId);
+  if (source) {
+    source.polarity = gameState.borrowedProperty.polarity;
+    source.borrowedOut = false;
+  }
+  gameState.borrowedProperty = null;
+  playClickSound();
+}
+
+/**
+ * Cycle through selectable objects (magnets + unplanted seeds) using arrow keys.
+ */
+function moveSelection(step) {
+  const items = [
+    ...gameState.magnets.map((m) => ({ type: "magnet", id: m.id })),
+    ...gameState.seeds.filter((s) => !s.planted).map((s) => ({ type: "seed", id: s.id })),
+  ];
+  if (items.length === 0) return;
+
+  if (!gameState.selectedObject) {
+    gameState.selectedObject = items[0];
+    return;
+  }
+
+  const idx = items.findIndex(
+    (item) =>
+      item.type === gameState.selectedObject.type &&
+      item.id === gameState.selectedObject.id
+  );
+  const nextIdx = (idx + step + items.length) % items.length;
+  gameState.selectedObject = items[nextIdx];
+}
+
+window.addEventListener("keydown", (e) => {
+  if (gameState.screen !== "playing") return;
+
+  if (e.key === "Escape") {
+    e.preventDefault();
+    if (gameState.borrowedProperty) {
+      cancelBorrowing();
+    } else {
+      gameState.selectedObject = null;
+    }
+    return;
+  }
+
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    e.preventDefault();
+    moveSelection(1);
+    return;
+  }
+
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    e.preventDefault();
+    moveSelection(-1);
+    return;
+  }
+
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (gameState.selectedObject && gameState.selectedObject.type === "magnet") {
+      const magnet = gameState.magnets.find((m) => m.id === gameState.selectedObject.id);
+      if (magnet) handleMagnetBorrowAction(magnet);
+    }
+    return;
+  }
+
+  // Number keys 1-9 select magnets directly
+  if (e.key >= "1" && e.key <= "9") {
+    const index = Number(e.key) - 1;
+    if (index < gameState.magnets.length) {
+      const magnet = gameState.magnets[index];
+      gameState.selectedObject = { type: "magnet", id: magnet.id };
+      playClickSound();
+    }
+  }
+});
+
+/**
  * Apply magnetic attraction/repulsion forces from active magnets to unplanted seeds.
  */
 function applyMagnetForces(dt) {
@@ -654,12 +746,24 @@ function applyMagnetForces(dt) {
       const dy = magnet.y - seed.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist > 4 && dist < magnet.range) {
-        const falloff = 1 - dist / magnet.range;
-        const dir = magnet.polarity === "attract" ? 1 : -1;
-        const accel = magnet.strength * falloff * dir;
-        seed.vx += (dx / dist) * accel * dt;
-        seed.vy += (dy / dist) * accel * dt;
+      if (dist < magnet.range) {
+        if (dist > 12) {
+          const falloff = 1 - dist / magnet.range;
+          const dir = magnet.polarity === "attract" ? 1 : -1;
+          const accel = magnet.strength * falloff * dir;
+          seed.vx += (dx / dist) * accel * dt;
+          seed.vy += (dy / dist) * accel * dt;
+        } else if (magnet.polarity === "attract") {
+          // Gentle settle near magnet center to prevent slingshot jitter
+          seed.vx *= 0.85;
+          seed.vy *= 0.85;
+        } else {
+          // Repel: push outward even if very close so seeds never get stuck
+          const nx = dist > 0.001 ? dx / dist : 1;
+          const ny = dist > 0.001 ? dy / dist : 0;
+          seed.vx -= nx * magnet.strength * dt;
+          seed.vy -= ny * magnet.strength * dt;
+        }
       }
     }
   }
