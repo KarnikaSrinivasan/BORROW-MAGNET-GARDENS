@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 15: Resource Management
+// BORROW MAGNET GARDENS - Phase 16: Level 1 Design
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -62,6 +62,7 @@ const LEVEL_LAYOUTS = {
       { id: "M1", x: 360, y: 190, polarity: "attract", strength: 220, range: 145 },
       { id: "M2", x: 580, y: 360, polarity: "repel", strength: 220, range: 145 },
     ],
+    blockers: [],
   },
   2: {
     name: "Iron Greenhouse",
@@ -83,6 +84,7 @@ const LEVEL_LAYOUTS = {
       { id: "M2", x: 520, y: 280, polarity: "repel", strength: 240, range: 150 },
       { id: "M3", x: 640, y: 165, polarity: "attract", strength: 240, range: 150 },
     ],
+    blockers: [],
   },
 };
 
