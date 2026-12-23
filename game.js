@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 5: Seed Creation
+// BORROW MAGNET GARDENS - Phase 6: Matching Garden Plots
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -90,6 +90,8 @@ const gameState = {
   unlockedLevel: 1, // Level 2 is locked initially
   soundEnabled: true,
   seeds: [],
+  plots: [],
+  plantedCount: 0,
 };
 
 let audioCtx = null;
@@ -161,11 +163,27 @@ function createSeed(template) {
 }
 
 /**
+ * Create a destination plot object.
+ */
+function createPlot(template) {
+  return {
+    id: template.id,
+    x: template.x,
+    y: template.y,
+    radius: template.radius,
+    color: template.color,
+    filled: false,
+  };
+}
+
+/**
  * Initialize active level objects.
  */
 function initLevel(levelNum) {
   const layout = LEVEL_LAYOUTS[levelNum] || LEVEL_LAYOUTS[1];
   gameState.seeds = layout.seeds.map(createSeed);
+  gameState.plots = layout.plots.map(createPlot);
+  gameState.plantedCount = 0;
 }
 
 playBtn.addEventListener("click", () => {
@@ -367,27 +385,66 @@ function drawLevelLayout(levelNum) {
   ctx.fillText("DESTINATION PLOTS", PLAY_AREA.x + PLAY_AREA.width - 75, PLAY_AREA.y + 22);
 
   // Draw destination plots
-  for (const plot of layout.plots) {
+  for (const plot of gameState.plots) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(plot.x, plot.y, plot.radius, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(22, 38, 28, 0.65)";
+    ctx.fillStyle = plot.filled ? "rgba(76, 175, 80, 0.28)" : "rgba(22, 38, 28, 0.65)";
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = plot.filled ? 4 : 3;
     ctx.strokeStyle = plot.color;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(plot.x, plot.y, plot.radius - 7, 0, Math.PI * 2);
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash(plot.filled ? [] : [4, 4]);
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.strokeStyle = plot.filled ? "#a5d6a7" : "rgba(255, 255, 255, 0.35)";
     ctx.stroke();
 
     ctx.fillStyle = plot.color;
     ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillText(plot.id, plot.x, plot.y);
+    ctx.fillText(plot.filled ? `${plot.id} ✓` : plot.id, plot.x, plot.y);
     ctx.restore();
+  }
+}
+
+/**
+ * Detect seed placement into matching garden plots.
+ * Non-matching seeds are gently pushed away.
+ */
+function checkSeedPlotCollisions() {
+  for (const seed of gameState.seeds) {
+    if (seed.planted) continue;
+
+    for (const plot of gameState.plots) {
+      if (plot.filled) continue;
+
+      const dx = seed.x - plot.x;
+      const dy = seed.y - plot.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < plot.radius + seed.radius * 0.4) {
+        if (seed.id === plot.id) {
+          seed.planted = true;
+          seed.x = plot.x;
+          seed.y = plot.y;
+          seed.vx = 0;
+          seed.vy = 0;
+          plot.filled = true;
+          gameState.plantedCount += 1;
+          playClickSound();
+        } else {
+          // Reject non-matching seed with a gentle bounce
+          const nx = dist > 0.001 ? dx / dist : -1;
+          const ny = dist > 0.001 ? dy / dist : 0;
+          seed.x = plot.x + nx * (plot.radius + seed.radius * 0.5);
+          seed.y = plot.y + ny * (plot.radius + seed.radius * 0.5);
+          seed.vx = nx * 120;
+          seed.vy = ny * 120;
+        }
+      }
+    }
   }
 }
 
@@ -497,6 +554,7 @@ function gameLoop(now = performance.now()) {
 
   if (gameState.screen === "playing") {
     updateSeeds(dt);
+    checkSeedPlotCollisions();
   }
 
   render();
