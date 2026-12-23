@@ -45,6 +45,21 @@ const SOIL_SPECKS = [
 ];
 
 const LEVEL_LAYOUTS = {
+  0: {
+    name: "Tutorial Garden",
+    maxBorrowPoints: 99,
+    seeds: [
+      { id: "A", x: 180, y: 276, radius: 14, color: "#ffd54f" },
+    ],
+    plots: [
+      { id: "A", x: 790, y: 276, radius: 28, color: "#ffd54f" },
+    ],
+    magnets: [
+      { id: "M1", x: 320, y: 276, polarity: "attract", strength: 260, range: 220 },
+      { id: "M2", x: 560, y: 276, polarity: "repel", strength: 260, range: 280 },
+    ],
+    blockers: [],
+  },
   1: {
     name: "Sprout Courtyard",
     maxBorrowPoints: 6,
@@ -98,6 +113,7 @@ const playBtn = document.getElementById("playBtn");
 const instructionsBtn = document.getElementById("instructionsBtn");
 const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const soundBtn = document.getElementById("soundBtn");
+const tutorialBtn = document.getElementById("tutorialBtn");
 const level1Btn = document.getElementById("level1Btn");
 const level2Btn = document.getElementById("level2Btn");
 const levelCompleteScreen = document.getElementById("levelCompleteScreen");
@@ -117,6 +133,17 @@ const restartBtn = document.getElementById("restartBtn");
 const loseScreen = document.getElementById("loseScreen");
 const retryBtn = document.getElementById("retryBtn");
 const loseMenuBtn = document.getElementById("loseMenuBtn");
+const tutorialGuide = document.getElementById("tutorialGuide");
+const tutorialText = document.getElementById("tutorialText");
+const tutBackBtn = document.getElementById("tutBackBtn");
+const tutNextBtn = document.getElementById("tutNextBtn");
+const tutorialCompleteScreen = document.getElementById("tutorialCompleteScreen");
+const replayTutorialBtn = document.getElementById("replayTutorialBtn");
+const startLevel1Btn = document.getElementById("startLevel1Btn");
+const tutMenuBtn = document.getElementById("tutMenuBtn");
+const controlsBtn = document.getElementById("controlsBtn");
+const controlsModal = document.getElementById("controlsModal");
+const closeControlsBtn = document.getElementById("closeControlsBtn");
 
 const gameState = {
   screen: "start", // "start" | "playing"
@@ -137,6 +164,8 @@ const gameState = {
   maxBorrowPoints: 6,
   score: 0,
   effects: [], // { x, y, radius, maxRadius, color, alpha }
+  tutorialStep: 0, // 0 = inactive, 1..7 = active tutorial steps
+  tutorialSubStep: 0, // 0 = blue magnet, 1 = red magnet in step 2
 };
 
 let audioCtx = null;
@@ -226,6 +255,7 @@ function spawnRippleEffect(x, y, color = "#a5d6a7", maxRadius = 48) {
  * Update Level Selection UI based on unlockedLevel and selectedLevel.
  */
 function updateLevelButtons() {
+  tutorialBtn.classList.toggle("active", gameState.selectedLevel === 0);
   level1Btn.classList.toggle("active", gameState.selectedLevel === 1);
 
   const level2Unlocked = gameState.unlockedLevel >= 2;
@@ -321,7 +351,23 @@ function initLevel(levelNum) {
   gameHud.classList.remove("hidden");
   pauseBtn.textContent = "Pause";
   startGardenMusic();
+
+  if (levelNum === 0) {
+    gameState.tutorialStep = 1;
+    gameState.tutorialSubStep = 0;
+    updateTutorialUI();
+  } else {
+    gameState.tutorialStep = 0;
+    tutorialGuide.classList.add("hidden");
+  }
+  canvas.focus();
 }
+
+tutorialBtn.addEventListener("click", () => {
+  gameState.selectedLevel = 0;
+  updateLevelButtons();
+  playClickSound();
+});
 
 playBtn.addEventListener("click", () => {
   playClickSound();
@@ -365,12 +411,15 @@ menuBtn.addEventListener("click", () => {
   playClickSound();
   levelCompleteScreen.classList.add("hidden");
   gameHud.classList.add("hidden");
+  tutorialGuide.classList.add("hidden");
   gameState.screen = "start";
   startScreen.classList.remove("hidden");
 });
 
 pauseBtn.addEventListener("click", () => {
   playClickSound();
+  pauseBtn.blur();
+  canvas.focus();
   if (gameState.screen === "playing") {
     gameState.screen = "paused";
     pauseBtn.textContent = "Resume";
@@ -384,6 +433,7 @@ pauseBtn.addEventListener("click", () => {
 
 restartBtn.addEventListener("click", () => {
   playClickSound();
+  restartBtn.blur();
   loseScreen.classList.add("hidden");
   initLevel(gameState.selectedLevel);
   gameState.screen = "playing";
@@ -401,8 +451,109 @@ loseMenuBtn.addEventListener("click", () => {
   playClickSound();
   loseScreen.classList.add("hidden");
   gameHud.classList.add("hidden");
+  tutorialGuide.classList.add("hidden");
   gameState.screen = "start";
   startScreen.classList.remove("hidden");
+});
+
+function updateTutorialUI() {
+  if (gameState.selectedLevel !== 0 || gameState.tutorialStep === 0) {
+    tutorialGuide.classList.add("hidden");
+    return;
+  }
+  tutorialGuide.classList.remove("hidden");
+  tutBackBtn.classList.add("hidden");
+  tutNextBtn.classList.add("hidden");
+
+  const s = gameState.tutorialStep;
+  if (s === 1) {
+    tutorialText.textContent =
+      "Welcome to Borrow Magnet Gardens! Learn how to control magnetic properties and guide seeds into matching plots.";
+    tutNextBtn.classList.remove("hidden");
+  } else if (s === 2) {
+    tutBackBtn.classList.remove("hidden");
+    tutNextBtn.classList.remove("hidden");
+    if (gameState.tutorialSubStep === 0) {
+      tutorialText.textContent = "Blue magnet attracts seeds. It pulls seeds towards it.";
+    } else {
+      tutorialText.textContent = "Red magnet repels seeds. It pushes seeds away.";
+    }
+  } else if (s === 3) {
+    tutorialText.textContent = "Click the blue magnet to select it.";
+  } else if (s === 4) {
+    tutorialText.textContent =
+      "You have selected the attraction property. Press Enter or use the existing confirmation control to borrow it.";
+  } else if (s === 5) {
+    tutorialText.textContent =
+      "Click the highlighted object to transfer the borrowed attraction property.";
+  } else if (s === 6) {
+    tutorialText.textContent =
+      "Now use the magnetic property to guide seed A towards its matching yellow destination plot.";
+  }
+}
+
+tutNextBtn.addEventListener("click", () => {
+  playClickSound();
+  if (gameState.tutorialStep === 1) {
+    gameState.tutorialStep = 2;
+    gameState.tutorialSubStep = 0;
+  } else if (gameState.tutorialStep === 2) {
+    if (gameState.tutorialSubStep === 0) {
+      gameState.tutorialSubStep = 1;
+    } else {
+      gameState.tutorialStep = 3;
+      gameState.selectedObject = null;
+    }
+  }
+  updateTutorialUI();
+});
+
+tutBackBtn.addEventListener("click", () => {
+  playClickSound();
+  if (gameState.tutorialStep === 2) {
+    if (gameState.tutorialSubStep === 1) {
+      gameState.tutorialSubStep = 0;
+    } else {
+      gameState.tutorialStep = 1;
+    }
+  }
+  updateTutorialUI();
+});
+
+replayTutorialBtn.addEventListener("click", () => {
+  playClickSound();
+  tutorialCompleteScreen.classList.add("hidden");
+  gameState.selectedLevel = 0;
+  initLevel(0);
+  gameState.screen = "playing";
+});
+
+startLevel1Btn.addEventListener("click", () => {
+  playClickSound();
+  tutorialCompleteScreen.classList.add("hidden");
+  gameState.selectedLevel = 1;
+  updateLevelButtons();
+  initLevel(1);
+  gameState.screen = "playing";
+});
+
+tutMenuBtn.addEventListener("click", () => {
+  playClickSound();
+  tutorialCompleteScreen.classList.add("hidden");
+  gameHud.classList.add("hidden");
+  tutorialGuide.classList.add("hidden");
+  gameState.screen = "start";
+  startScreen.classList.remove("hidden");
+});
+
+controlsBtn.addEventListener("click", () => {
+  playClickSound();
+  controlsModal.classList.remove("hidden");
+});
+
+closeControlsBtn.addEventListener("click", () => {
+  playClickSound();
+  controlsModal.classList.add("hidden");
 });
 
 /**
@@ -613,6 +764,14 @@ function drawLevelLayout(levelNum) {
 function checkLevelCompletion() {
   if (gameState.plots.length === 0) return;
   if (gameState.plantedCount >= gameState.plots.length) {
+    if (gameState.selectedLevel === 0) {
+      gameState.tutorialStep = 7;
+      tutorialGuide.classList.add("hidden");
+      gameState.screen = "complete";
+      playWinSound();
+      tutorialCompleteScreen.classList.remove("hidden");
+      return;
+    }
     gameState.score = gameState.plantedCount * 100 + gameState.borrowPoints * 50;
     if (gameState.selectedLevel === 1 && gameState.unlockedLevel < 2) {
       gameState.unlockedLevel = 2;
@@ -893,6 +1052,10 @@ function handleMagnetBorrowAction(magnet) {
       magnet.borrowedOut = true;
       spawnRippleEffect(magnet.x, magnet.y, "#ffd54f", 38);
       playBorrowSound();
+      if (gameState.selectedLevel === 0 && gameState.tutorialStep === 4 && magnet.id === "M1") {
+        gameState.tutorialStep = 5;
+        updateTutorialUI();
+      }
     }
     return;
   }
@@ -927,6 +1090,10 @@ function handleMagnetBorrowAction(magnet) {
     setStatusMessage(`Transferred ${held.polarity.toUpperCase()} from ${held.sourceId} → ${magnet.id}`);
     spawnRippleEffect(magnet.x, magnet.y, "#ffd54f", 42);
     playTransferSound();
+    if (gameState.selectedLevel === 0 && gameState.tutorialStep === 5 && magnet.id === "M2") {
+      gameState.tutorialStep = 6;
+      updateTutorialUI();
+    }
   } else {
     setStatusMessage("Invalid transfer: Target magnet is empty", 1.8);
   }
@@ -967,12 +1134,34 @@ canvas.addEventListener("mousemove", (e) => {
 
 canvas.addEventListener("click", (e) => {
   if (gameState.screen !== "playing") return;
+  canvas.focus();
   const { x, y } = getCanvasCoords(e);
   const hit = findObjectAt(x, y);
 
   if (!hit) {
     gameState.selectedObject = null;
     return;
+  }
+
+  // Tutorial Step 3: Require clicking M1 to select it (without borrowing yet)
+  if (gameState.selectedLevel === 0 && gameState.tutorialStep === 3) {
+    if (hit.type === "magnet" && hit.obj.id === "M1") {
+      gameState.selectedObject = { type: "magnet", id: "M1" };
+      gameState.tutorialStep = 4;
+      updateTutorialUI();
+      playClickSound();
+    } else {
+      setStatusMessage("Hint: Click the highlighted blue magnet (M1)!", 1.8);
+    }
+    return;
+  }
+
+  // Tutorial Step 5: Hint if player clicks wrong object instead of M2
+  if (gameState.selectedLevel === 0 && gameState.tutorialStep === 5) {
+    if (hit.type !== "magnet" || hit.obj.id !== "M2") {
+      setStatusMessage("Hint: Click the highlighted red magnet (M2) to transfer!", 1.8);
+      return;
+    }
   }
 
   gameState.selectedObject = { type: hit.type, id: hit.obj.id };
@@ -1026,7 +1215,23 @@ function moveSelection(step) {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (gameState.screen !== "playing") return;
+  if (gameState.screen !== "playing" && gameState.screen !== "paused") return;
+
+  // P toggles Pause / Resume
+  if (e.key === "p" || e.key === "P") {
+    e.preventDefault();
+    pauseBtn.click();
+    return;
+  }
+
+  // Block all other gameplay controls while paused
+  if (gameState.screen === "paused") return;
+
+  if (e.key === "m" || e.key === "M") {
+    e.preventDefault();
+    soundBtn.click();
+    return;
+  }
 
   if (e.key === "Escape") {
     e.preventDefault();
@@ -1038,15 +1243,39 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+  if (
+    e.key === "ArrowRight" ||
+    e.key === "ArrowDown" ||
+    e.key === "ArrowLeft" ||
+    e.key === "ArrowUp" ||
+    e.key === "d" ||
+    e.key === "D" ||
+    e.key === "s" ||
+    e.key === "S" ||
+    e.key === "a" ||
+    e.key === "A" ||
+    e.key === "w" ||
+    e.key === "W"
+  ) {
     e.preventDefault();
-    moveSelection(1);
-    return;
-  }
-
-  if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-    e.preventDefault();
-    moveSelection(-1);
+    if (gameState.selectedObject && gameState.selectedObject.type === "magnet") {
+      const magnet = gameState.magnets.find((m) => m.id === gameState.selectedObject.id);
+      if (magnet) {
+        const step = 18;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") magnet.x += step;
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") magnet.x -= step;
+        if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") magnet.y += step;
+        if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") magnet.y -= step;
+        magnet.x = Math.max(PLAY_AREA.x + 24, Math.min(PLAY_AREA.x + PLAY_AREA.width - 24, magnet.x));
+        magnet.y = Math.max(PLAY_AREA.y + 24, Math.min(PLAY_AREA.y + PLAY_AREA.height - 24, magnet.y));
+        return;
+      }
+    }
+    const dir =
+      e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "d" || e.key === "D" || e.key === "s" || e.key === "S"
+        ? 1
+        : -1;
+    moveSelection(dir);
     return;
   }
 
@@ -1073,6 +1302,11 @@ window.addEventListener("keydown", (e) => {
     if (index < gameState.magnets.length) {
       const magnet = gameState.magnets[index];
       gameState.selectedObject = { type: "magnet", id: magnet.id };
+      if (gameState.selectedLevel === 0 && gameState.tutorialStep === 3 && magnet.id === "M1") {
+        gameState.tutorialStep = 4;
+        updateTutorialUI();
+      }
+      updateHud();
       playClickSound();
     }
   }
@@ -1286,6 +1520,42 @@ function drawEffects() {
   }
 }
 
+function drawTutorialGuidance() {
+  if (gameState.selectedLevel !== 0 || gameState.tutorialStep === 0) return;
+
+  let targetId = null;
+  if (gameState.tutorialStep === 2) {
+    targetId = gameState.tutorialSubStep === 0 ? "M1" : "M2";
+  } else if (gameState.tutorialStep === 3 || gameState.tutorialStep === 4) {
+    targetId = "M1";
+  } else if (gameState.tutorialStep === 5) {
+    targetId = "M2";
+  }
+
+  if (!targetId) return;
+  const target = gameState.magnets.find((m) => m.id === targetId);
+  if (!target) return;
+
+  const pulse = (Math.sin(performance.now() / 220) + 1) * 0.5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(target.x, target.y, target.radius + 10 + pulse * 6, 0, Math.PI * 2);
+  ctx.strokeStyle = "#ffd54f";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Arrow pointing down at the target magnet
+  const ay = target.y - target.radius - 26 - pulse * 6;
+  ctx.fillStyle = "#ffd54f";
+  ctx.beginPath();
+  ctx.moveTo(target.x, ay + 14);
+  ctx.lineTo(target.x - 9, ay);
+  ctx.lineTo(target.x + 9, ay);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function updateHud() {
   const remainingSeeds = gameState.seeds.filter((s) => !s.planted).length;
   hudLevel.textContent = `Level ${gameState.selectedLevel}`;
@@ -1312,6 +1582,7 @@ function render() {
     drawMagnets();
     drawSeeds();
     drawEffects();
+    drawTutorialGuidance();
     drawLevel1Tutorial();
 
     // Transfer / validation feedback banner

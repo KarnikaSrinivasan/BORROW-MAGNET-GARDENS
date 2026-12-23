@@ -9,7 +9,7 @@
 <body>
   <main class="game-wrapper">
     <div class="game-stage">
-      <canvas id="gameCanvas" width="960" height="540" aria-label="BORROW MAGNET GARDENS"></canvas>
+      <canvas id="gameCanvas" width="960" height="540" tabindex="0" aria-label="BORROW MAGNET GARDENS"></canvas>
 
       <!-- Top HUD Panel -->
       <header id="gameHud" class="game-hud hidden" aria-label="Game Information Panel">
@@ -21,6 +21,7 @@
           <span id="hudBorrowed" class="hud-pill">Held: None</span>
         </div>
         <div class="hud-controls">
+          <button id="controlsBtn" class="hud-btn" type="button">Controls</button>
           <button id="pauseBtn" class="hud-btn" type="button">Pause</button>
           <button id="restartBtn" class="hud-btn" type="button">Restart</button>
         </div>
@@ -34,6 +35,10 @@
           <p class="subtitle">Borrow magnetic charges, guide metal seeds, and dodge moving blockers.</p>
 
           <div class="level-select" role="group" aria-label="Level Selection">
+            <button id="tutorialBtn" class="level-btn" data-level="0" type="button">
+              <span class="level-num">Tutorial</span>
+              <span class="level-name">Learn the Basics</span>
+            </button>
             <button id="level1Btn" class="level-btn active" data-level="1" type="button">
               <span class="level-num">Level 1</span>
               <span class="level-name">Sprout Courtyard</span>
@@ -90,6 +95,46 @@
             <button id="retryBtn" class="btn btn-primary" type="button">Retry</button>
             <button id="loseMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
           </div>
+        </div>
+      </section>
+
+      <!-- Tutorial Guidance Bar -->
+      <div id="tutorialGuide" class="tutorial-guide hidden" aria-live="polite">
+        <p id="tutorialText" class="tutorial-text"></p>
+        <div id="tutorialNav" class="tutorial-nav">
+          <button id="tutBackBtn" class="hud-btn hidden" type="button">Back</button>
+          <button id="tutNextBtn" class="hud-btn hidden" type="button">Next</button>
+        </div>
+      </div>
+
+      <!-- Tutorial Completed Overlay -->
+      <section id="tutorialCompleteScreen" class="overlay-screen hidden" aria-label="Tutorial Completed">
+        <div class="modal-card">
+          <div class="badge">TUTORIAL COMPLETED</div>
+          <h2>Tutorial Completed</h2>
+          <p class="subtitle">Excellent! You have successfully completed your first magnetic garden puzzle!</p>
+          <div class="menu-actions">
+            <button id="replayTutorialBtn" class="btn btn-secondary" type="button">Replay Tutorial</button>
+            <button id="startLevel1Btn" class="btn btn-primary" type="button">Start Level 1</button>
+            <button id="tutMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- On-Screen Controls Guide Modal -->
+      <section id="controlsModal" class="overlay-screen hidden" aria-label="Controls Guide">
+        <div class="modal-card">
+          <h2>Controls Guide</h2>
+          <ul class="instructions-list">
+            <li><strong>SELECT MAGNET:</strong> 1 / 2 (or Arrow Keys / W A S D) or Mouse Click</li>
+            <li><strong>BORROW PROPERTY:</strong> Enter</li>
+            <li><strong>TRANSFER PROPERTY:</strong> Mouse Click on Target (or Arrow Keys + Enter)</li>
+            <li><strong>CANCEL:</strong> Escape</li>
+            <li><strong>PAUSE / RESUME:</strong> P</li>
+            <li><strong>RESTART:</strong> R</li>
+            <li><strong>SOUND ON / OFF:</strong> M</li>
+          </ul>
+          <button id="closeControlsBtn" class="btn btn-primary" type="button">Close</button>
         </div>
       </section>
     </div>

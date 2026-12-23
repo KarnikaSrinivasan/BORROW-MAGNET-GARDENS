@@ -100,6 +100,42 @@ body {
   background: rgba(76, 175, 80, 0.38);
 }
 
+.tutorial-guide {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 32px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(13, 23, 17, 0.92);
+  border: 1px solid #ffd54f;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 6;
+}
+
+.tutorial-guide.hidden {
+  display: none;
+}
+
+.tutorial-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e8f5e9;
+  line-height: 1.35;
+}
+
+.tutorial-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .overlay-screen {
   position: absolute;
   inset: 0;
@@ -158,8 +194,8 @@ body {
 
 .level-select {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
   margin-bottom: 22px;
 }
 
