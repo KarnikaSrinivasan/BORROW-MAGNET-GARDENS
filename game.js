@@ -516,6 +516,9 @@ function checkLevelCompletion() {
     levelCompleteScreen.classList.remove("hidden");
   }
 }
+
+/**
+ * Detect seed placement into matching garden plots.
  * Non-matching seeds are gently pushed away.
  */
 function checkSeedPlotCollisions() {
