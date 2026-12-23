@@ -8,7 +8,49 @@
 </head>
 <body>
   <main class="game-wrapper">
-    <canvas id="gameCanvas" width="960" height="540" aria-label="BORROW MAGNET GARDENS"></canvas>
+    <div class="game-stage">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="BORROW MAGNET GARDENS"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section id="startScreen" class="overlay-screen" aria-label="Start Screen">
+        <div class="start-card">
+          <div class="badge">G1063 • 2D MAGNET SIMULATION</div>
+          <h1 class="game-title">BORROW MAGNET GARDENS</h1>
+          <p class="subtitle">Borrow magnetic charges, guide metal seeds, and dodge moving blockers.</p>
+
+          <div class="level-select" role="group" aria-label="Level Selection">
+            <button id="level1Btn" class="level-btn active" data-level="1" type="button">
+              <span class="level-num">Level 1</span>
+              <span class="level-name">Sprout Courtyard</span>
+            </button>
+            <button id="level2Btn" class="level-btn locked" data-level="2" type="button" disabled aria-disabled="true">
+              <span class="level-num">Level 2 🔒</span>
+              <span class="level-name">Iron Greenhouse</span>
+            </button>
+          </div>
+
+          <div class="menu-actions">
+            <button id="playBtn" class="btn btn-primary" type="button">Play</button>
+            <button id="instructionsBtn" class="btn btn-secondary" type="button">Instructions</button>
+            <button id="soundBtn" class="btn btn-secondary" type="button" aria-pressed="true">Sound: ON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section id="instructionsModal" class="overlay-screen hidden" aria-label="Instructions">
+        <div class="modal-card">
+          <h2>How to Play</h2>
+          <ul class="instructions-list">
+            <li><strong>Move:</strong> Use Arrow Keys or WASD to move your gardener.</li>
+            <li><strong>Borrow Magnet:</strong> Click or press Space near a magnet node to borrow its charge.</li>
+            <li><strong>Guide &amp; Dodge:</strong> Attract or repel metal seeds into the garden goal while avoiding moving blockers.</li>
+            <li><strong>Win:</strong> Collect all required seeds before time or energy runs out to unlock Level 2.</li>
+          </ul>
+          <button id="closeInstructionsBtn" class="btn btn-primary" type="button">Back</button>
+        </div>
+      </section>
+    </div>
   </main>
   <script src="game.js"></script>
 </body>
