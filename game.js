@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 14: Property Transfer System
+// BORROW MAGNET GARDENS - Phase 15: Resource Management
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -47,6 +47,7 @@ const SOIL_SPECKS = [
 const LEVEL_LAYOUTS = {
   1: {
     name: "Sprout Courtyard",
+    maxBorrowPoints: 6,
     seeds: [
       { id: "A", x: 135, y: 155, radius: 14, color: "#ffd54f" },
       { id: "B", x: 135, y: 276, radius: 14, color: "#80d8ff" },
@@ -64,6 +65,7 @@ const LEVEL_LAYOUTS = {
   },
   2: {
     name: "Iron Greenhouse",
+    maxBorrowPoints: 8,
     seeds: [
       { id: "A", x: 135, y: 135, radius: 14, color: "#ffd54f" },
       { id: "B", x: 135, y: 230, radius: 14, color: "#80d8ff" },
@@ -107,6 +109,8 @@ const gameState = {
   hoveredObject: null,  // { type: "magnet" | "seed", id }
   statusMessage: "",
   statusTimer: 0,
+  borrowPoints: 6,
+  maxBorrowPoints: 6,
 };
 
 let audioCtx = null;
@@ -223,6 +227,8 @@ function initLevel(levelNum) {
   gameState.hoveredObject = null;
   gameState.statusMessage = "";
   gameState.statusTimer = 0;
+  gameState.maxBorrowPoints = layout.maxBorrowPoints || 6;
+  gameState.borrowPoints = gameState.maxBorrowPoints;
 }
 
 playBtn.addEventListener("click", () => {
@@ -606,6 +612,11 @@ function handleMagnetBorrowAction(magnet) {
 
     // Otherwise, borrow this magnet's property if it's available
     if (!magnet.borrowedOut && magnet.polarity) {
+      if (gameState.borrowPoints <= 0) {
+        setStatusMessage("Invalid: No borrow points remaining! Press R to restart", 2.2);
+        return;
+      }
+      gameState.borrowPoints -= 1;
       gameState.borrowedProperty = {
         sourceId: magnet.id,
         polarity: magnet.polarity,
@@ -777,6 +788,14 @@ window.addEventListener("keydown", (e) => {
       const magnet = gameState.magnets.find((m) => m.id === gameState.selectedObject.id);
       if (magnet) handleMagnetBorrowAction(magnet);
     }
+    return;
+  }
+
+  if (e.key === "r" || e.key === "R") {
+    e.preventDefault();
+    initLevel(gameState.selectedLevel);
+    setStatusMessage("Level restarted — Borrow points reset", 1.5);
+    playClickSound();
     return;
   }
 
@@ -967,6 +986,16 @@ function render() {
     ctx.fillText(
       `Level ${gameState.selectedLevel} — ${LEVEL_LAYOUTS[gameState.selectedLevel].name}`,
       canvas.width / 2,
+      34
+    );
+
+    // Remaining borrow points indicator (top-left)
+    ctx.textAlign = "left";
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillStyle = gameState.borrowPoints > 0 ? "#a5d6a7" : "#ff8a80";
+    ctx.fillText(
+      `Borrows: ${gameState.borrowPoints} / ${gameState.maxBorrowPoints}  (R: Restart)`,
+      24,
       34
     );
 
