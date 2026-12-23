@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 22: Advanced Magnet Challenges
+// BORROW MAGNET GARDENS - Phase 23: Level 2 Gameplay
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
