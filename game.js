@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 19: Level 1 Completion
+// BORROW MAGNET GARDENS - Phase 20: Level 2 Design
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -66,7 +66,7 @@ const LEVEL_LAYOUTS = {
   },
   2: {
     name: "Iron Greenhouse",
-    maxBorrowPoints: 8,
+    maxBorrowPoints: 4,
     seeds: [
       { id: "A", x: 135, y: 135, radius: 14, color: "#ffd54f" },
       { id: "B", x: 135, y: 230, radius: 14, color: "#80d8ff" },
@@ -379,8 +379,13 @@ function drawBackground() {
     PLAY_AREA.radius
   );
   const soilGrad = ctx.createLinearGradient(0, PLAY_AREA.y, 0, PLAY_AREA.y + PLAY_AREA.height);
-  soilGrad.addColorStop(0, "#3b2a20");
-  soilGrad.addColorStop(1, "#2c1e16");
+  if (gameState.selectedLevel === 2) {
+    soilGrad.addColorStop(0, "#263238");
+    soilGrad.addColorStop(1, "#1c2529");
+  } else {
+    soilGrad.addColorStop(0, "#3b2a20");
+    soilGrad.addColorStop(1, "#2c1e16");
+  }
   ctx.fillStyle = soilGrad;
   ctx.fill();
 
