@@ -11,6 +11,21 @@
     <div class="game-stage">
       <canvas id="gameCanvas" width="960" height="540" aria-label="BORROW MAGNET GARDENS"></canvas>
 
+      <!-- Top HUD Panel -->
+      <header id="gameHud" class="game-hud hidden" aria-label="Game Information Panel">
+        <div class="hud-stats">
+          <span id="hudLevel" class="hud-pill">Level 1</span>
+          <span id="hudSeeds" class="hud-pill">Seeds: 3</span>
+          <span id="hudBorrows" class="hud-pill">Borrows: 6/6</span>
+          <span id="hudSelected" class="hud-pill">Selected: None</span>
+          <span id="hudBorrowed" class="hud-pill">Held: None</span>
+        </div>
+        <div class="hud-controls">
+          <button id="pauseBtn" class="hud-btn" type="button">Pause</button>
+          <button id="restartBtn" class="hud-btn" type="button">Restart</button>
+        </div>
+      </header>
+
       <!-- Start Screen Overlay -->
       <section id="startScreen" class="overlay-screen" aria-label="Start Screen">
         <div class="start-card">

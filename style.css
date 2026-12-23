@@ -42,6 +42,64 @@ body {
   height: 100%;
 }
 
+.game-hud {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(13, 23, 17, 0.86);
+  border: 1px solid rgba(129, 199, 132, 0.35);
+  border-radius: 10px;
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+
+.game-hud.hidden {
+  display: none;
+}
+
+.hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-pill {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e8f5e9;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.hud-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid rgba(165, 214, 167, 0.4);
+  background: rgba(76, 175, 80, 0.22);
+  color: #e8f5e9;
+  cursor: pointer;
+}
+
+.hud-btn:hover {
+  background: rgba(76, 175, 80, 0.38);
+}
+
 .overlay-screen {
   position: absolute;
   inset: 0;

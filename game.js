@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 23: Level 2 Gameplay
+// BORROW MAGNET GARDENS - Phase 25: HUD and Information Display
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -106,6 +106,14 @@ const completeScore = document.getElementById("completeScore");
 const unlockNotice = document.getElementById("unlockNotice");
 const nextLevelBtn = document.getElementById("nextLevelBtn");
 const menuBtn = document.getElementById("menuBtn");
+const gameHud = document.getElementById("gameHud");
+const hudLevel = document.getElementById("hudLevel");
+const hudSeeds = document.getElementById("hudSeeds");
+const hudBorrows = document.getElementById("hudBorrows");
+const hudSelected = document.getElementById("hudSelected");
+const hudBorrowed = document.getElementById("hudBorrowed");
+const pauseBtn = document.getElementById("pauseBtn");
+const restartBtn = document.getElementById("restartBtn");
 
 const gameState = {
   screen: "start", // "start" | "playing"
@@ -248,6 +256,8 @@ function initLevel(levelNum) {
   gameState.statusTimer = 0;
   gameState.maxBorrowPoints = layout.maxBorrowPoints || 6;
   gameState.borrowPoints = gameState.maxBorrowPoints;
+  gameHud.classList.remove("hidden");
+  pauseBtn.textContent = "Pause";
 }
 
 playBtn.addEventListener("click", () => {
@@ -288,8 +298,29 @@ nextLevelBtn.addEventListener("click", () => {
 menuBtn.addEventListener("click", () => {
   playClickSound();
   levelCompleteScreen.classList.add("hidden");
+  gameHud.classList.add("hidden");
   gameState.screen = "start";
   startScreen.classList.remove("hidden");
+});
+
+pauseBtn.addEventListener("click", () => {
+  playClickSound();
+  if (gameState.screen === "playing") {
+    gameState.screen = "paused";
+    pauseBtn.textContent = "Resume";
+    setStatusMessage("Game Paused", 999);
+  } else if (gameState.screen === "paused") {
+    gameState.screen = "playing";
+    pauseBtn.textContent = "Pause";
+    setStatusMessage("Game Resumed", 1.2);
+  }
+});
+
+restartBtn.addEventListener("click", () => {
+  playClickSound();
+  initLevel(gameState.selectedLevel);
+  gameState.screen = "playing";
+  setStatusMessage("Level Restarted", 1.5);
 });
 
 /**
@@ -1131,47 +1162,32 @@ function drawLevel1Tutorial() {
   ctx.restore();
 }
 
+function updateHud() {
+  const remainingSeeds = gameState.seeds.filter((s) => !s.planted).length;
+  hudLevel.textContent = `Level ${gameState.selectedLevel}`;
+  hudSeeds.textContent = `Seeds Left: ${remainingSeeds}`;
+  hudBorrows.textContent = `Borrows: ${gameState.borrowPoints}/${gameState.maxBorrowPoints}`;
+  hudSelected.textContent = gameState.selectedObject
+    ? `Selected: ${gameState.selectedObject.id}`
+    : "Selected: None";
+  hudBorrowed.textContent = gameState.borrowedProperty
+    ? `Held: ${gameState.borrowedProperty.polarity.toUpperCase()} (${gameState.borrowedProperty.sourceId})`
+    : "Held: None";
+}
+
 /**
  * Render the active screen on the canvas.
  */
 function render() {
   drawBackground();
 
-  if (gameState.screen === "playing") {
+  if (gameState.screen === "playing" || gameState.screen === "paused") {
+    updateHud();
     drawLevelLayout(gameState.selectedLevel);
     drawBlockers();
     drawMagnets();
     drawSeeds();
     drawLevel1Tutorial();
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(232, 245, 233, 0.85)";
-    ctx.font = "bold 20px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillText(
-      `Level ${gameState.selectedLevel} — ${LEVEL_LAYOUTS[gameState.selectedLevel].name}`,
-      canvas.width / 2,
-      34
-    );
-
-    // Remaining borrow points indicator (top-left)
-    ctx.textAlign = "left";
-    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillStyle = gameState.borrowPoints > 0 ? "#a5d6a7" : "#ff8a80";
-    ctx.fillText(
-      `Borrows: ${gameState.borrowPoints} / ${gameState.maxBorrowPoints}  (R: Restart)`,
-      24,
-      34
-    );
-
-    // Borrowed property indicator
-    ctx.textAlign = "right";
-    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    const heldText = gameState.borrowedProperty
-      ? `Borrowed: ${gameState.borrowedProperty.polarity.toUpperCase()} (from ${gameState.borrowedProperty.sourceId})`
-      : "Borrowed: None (Click a magnet)";
-    ctx.fillStyle = gameState.borrowedProperty ? "#ffd54f" : "#a5d6a7";
-    ctx.fillText(heldText, canvas.width - 24, 34);
 
     // Transfer / validation feedback banner
     if (gameState.statusTimer > 0 && gameState.statusMessage) {
