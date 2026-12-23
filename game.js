@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 21: Moving Blockers
+// BORROW MAGNET GARDENS - Phase 22: Advanced Magnet Challenges
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -83,6 +83,7 @@ const LEVEL_LAYOUTS = {
       { id: "M1", x: 340, y: 165, polarity: "attract", strength: 240, range: 150 },
       { id: "M2", x: 520, y: 280, polarity: "repel", strength: 240, range: 150 },
       { id: "M3", x: 640, y: 165, polarity: "attract", strength: 240, range: 150 },
+      { id: "M4", x: 640, y: 390, polarity: "repel", strength: 240, range: 150 },
     ],
     blockers: [
       { x: 430, y: 150, width: 22, height: 84, vy: 85, minY: 95, maxY: 365 },
