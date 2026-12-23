@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 20: Level 2 Design
+// BORROW MAGNET GARDENS - Phase 21: Moving Blockers
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -84,7 +84,10 @@ const LEVEL_LAYOUTS = {
       { id: "M2", x: 520, y: 280, polarity: "repel", strength: 240, range: 150 },
       { id: "M3", x: 640, y: 165, polarity: "attract", strength: 240, range: 150 },
     ],
-    blockers: [],
+    blockers: [
+      { x: 430, y: 150, width: 22, height: 84, vy: 85, minY: 95, maxY: 365 },
+      { x: 695, y: 310, width: 22, height: 84, vy: -95, minY: 95, maxY: 365 },
+    ],
   },
 };
 
@@ -111,6 +114,7 @@ const gameState = {
   seeds: [],
   plots: [],
   magnets: [],
+  blockers: [],
   plantedCount: 0,
   borrowedProperty: null, // { sourceId, polarity, strength, range }
   selectedObject: null, // { type: "magnet" | "seed", id }
@@ -234,6 +238,7 @@ function initLevel(levelNum) {
   gameState.seeds = layout.seeds.map(createSeed);
   gameState.plots = layout.plots.map(createPlot);
   gameState.magnets = layout.magnets.map(createMagnet);
+  gameState.blockers = (layout.blockers || []).map((b) => ({ ...b }));
   gameState.plantedCount = 0;
   gameState.borrowedProperty = null;
   gameState.selectedObject = null;
@@ -598,6 +603,77 @@ function updateSeeds(dt) {
   }
 
   resolveSeedCollisions();
+  resolveBlockerCollisions();
+}
+
+/**
+ * Move patrolling blockers continuously within their bounds.
+ */
+function updateBlockers(dt) {
+  for (const b of gameState.blockers) {
+    b.y += b.vy * dt;
+    if (b.y <= b.minY) {
+      b.y = b.minY;
+      b.vy = Math.abs(b.vy);
+    } else if (b.y >= b.maxY) {
+      b.y = b.maxY;
+      b.vy = -Math.abs(b.vy);
+    }
+  }
+}
+
+/**
+ * Prevent unplanted seeds from passing through moving blockers.
+ */
+function resolveBlockerCollisions() {
+  for (const seed of gameState.seeds) {
+    if (seed.planted) continue;
+
+    for (const b of gameState.blockers) {
+      const closestX = Math.max(b.x, Math.min(seed.x, b.x + b.width));
+      const closestY = Math.max(b.y, Math.min(seed.y, b.y + b.height));
+      const dx = seed.x - closestX;
+      const dy = seed.y - closestY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < seed.radius) {
+        if (dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          seed.x = closestX + nx * seed.radius;
+          seed.y = closestY + ny * seed.radius;
+          const dot = seed.vx * nx + seed.vy * ny;
+          if (dot < 0) {
+            seed.vx -= 1.6 * dot * nx;
+            seed.vy -= 1.6 * dot * ny;
+          }
+        } else {
+          seed.x = b.x - seed.radius;
+          seed.vx = -Math.abs(seed.vx || 80);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Draw moving blockers.
+ */
+function drawBlockers() {
+  for (const b of gameState.blockers) {
+    ctx.save();
+    drawRoundedRect(b.x, b.y, b.width, b.height, 6);
+    ctx.fillStyle = "#546e7a";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#cfd8dc";
+    ctx.stroke();
+
+    // Hazard stripe accent
+    ctx.fillStyle = "#ffb74d";
+    ctx.fillRect(b.x + 4, b.y + b.height / 2 - 3, b.width - 8, 6);
+    ctx.restore();
+  }
 }
 
 /**
@@ -1059,6 +1135,7 @@ function render() {
 
   if (gameState.screen === "playing") {
     drawLevelLayout(gameState.selectedLevel);
+    drawBlockers();
     drawMagnets();
     drawSeeds();
     drawLevel1Tutorial();
@@ -1113,6 +1190,7 @@ function gameLoop(now = performance.now()) {
       gameState.statusTimer = Math.max(0, gameState.statusTimer - dt);
     }
     applyMagnetForces(dt);
+    updateBlockers(dt);
     updateSeeds(dt);
     checkSeedPlotCollisions();
   }
