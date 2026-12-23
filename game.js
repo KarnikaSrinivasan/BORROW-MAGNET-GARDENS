@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 25: HUD and Information Display
+// BORROW MAGNET GARDENS - Phase 26: Sound and Animations
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -133,32 +133,90 @@ const gameState = {
   borrowPoints: 6,
   maxBorrowPoints: 6,
   score: 0,
+  effects: [], // { x, y, radius, maxRadius, color, alpha }
 };
 
 let audioCtx = null;
+let musicInterval = null;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration = 0.1, type = "sine", volume = 0.07) {
+  if (!gameState.soundEnabled) return;
+  try {
+    const ctxAudio = ensureAudioCtx();
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+    gain.gain.setValueAtTime(volume, ctxAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start();
+    osc.stop(ctxAudio.currentTime + duration);
+  } catch {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
 
 /**
  * Play a short UI click sound when sound is enabled.
  */
 function playClickSound() {
-  if (!gameState.soundEnabled) return;
-  try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.08);
-  } catch {
-    // Ignore audio errors if blocked by browser policy
+  playTone(520, 0.08, "sine", 0.07);
+}
+
+function playBorrowSound() {
+  playTone(440, 0.1, "triangle", 0.08);
+  setTimeout(() => playTone(660, 0.12, "triangle", 0.07), 55);
+}
+
+function playTransferSound() {
+  playTone(587, 0.1, "sine", 0.08);
+  setTimeout(() => playTone(880, 0.14, "sine", 0.08), 65);
+}
+
+function playPlantSound() {
+  playTone(523, 0.12, "sine", 0.09);
+  setTimeout(() => playTone(659, 0.14, "sine", 0.09), 70);
+  setTimeout(() => playTone(784, 0.18, "sine", 0.09), 140);
+}
+
+function playWinSound() {
+  [523, 659, 784, 1046].forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.22, "triangle", 0.09), i * 95);
+  });
+}
+
+function startGardenMusic() {
+  if (!gameState.soundEnabled || musicInterval) return;
+  const notes = [261.63, 329.63, 392.0, 493.88, 392.0, 329.63];
+  let step = 0;
+  musicInterval = setInterval(() => {
+    if (!gameState.soundEnabled || gameState.screen === "start") return;
+    playTone(notes[step % notes.length], 0.45, "sine", 0.025);
+    step++;
+  }, 650);
+}
+
+function stopGardenMusic() {
+  if (musicInterval) {
+    clearInterval(musicInterval);
+    musicInterval = null;
   }
+}
+
+function spawnRippleEffect(x, y, color = "#a5d6a7", maxRadius = 48) {
+  gameState.effects.push({ x, y, radius: 10, maxRadius, color, alpha: 0.9 });
 }
 
 /**
@@ -256,8 +314,10 @@ function initLevel(levelNum) {
   gameState.statusTimer = 0;
   gameState.maxBorrowPoints = layout.maxBorrowPoints || 6;
   gameState.borrowPoints = gameState.maxBorrowPoints;
+  gameState.effects = [];
   gameHud.classList.remove("hidden");
   pauseBtn.textContent = "Pause";
+  startGardenMusic();
 }
 
 playBtn.addEventListener("click", () => {
@@ -283,6 +343,9 @@ soundBtn.addEventListener("click", () => {
   soundBtn.setAttribute("aria-pressed", String(gameState.soundEnabled));
   if (gameState.soundEnabled) {
     playClickSound();
+    startGardenMusic();
+  } else {
+    stopGardenMusic();
   }
 });
 
@@ -544,6 +607,7 @@ function checkLevelCompletion() {
         : "All Garden Levels Mastered!";
     nextLevelBtn.style.display = gameState.selectedLevel === 1 ? "inline-block" : "none";
     gameState.screen = "complete";
+    playWinSound();
     levelCompleteScreen.classList.remove("hidden");
   }
 }
@@ -573,7 +637,8 @@ function checkSeedPlotCollisions() {
           plot.filled = true;
           gameState.plantedCount += 1;
           setStatusMessage(`Seed ${seed.id} planted in matching Plot ${plot.id}! ✓`, 1.8);
-          playClickSound();
+          spawnRippleEffect(plot.x, plot.y, plot.color, 52);
+          playPlantSound();
           checkLevelCompletion();
         } else {
           // Reject non-matching seed with a gentle bounce
@@ -793,7 +858,8 @@ function handleMagnetBorrowAction(magnet) {
       };
       magnet.polarity = null;
       magnet.borrowedOut = true;
-      playClickSound();
+      spawnRippleEffect(magnet.x, magnet.y, "#ffd54f", 38);
+      playBorrowSound();
     }
     return;
   }
@@ -826,7 +892,8 @@ function handleMagnetBorrowAction(magnet) {
     magnet.borrowedFromId = held.sourceId;
     gameState.borrowedProperty = null;
     setStatusMessage(`Transferred ${held.polarity.toUpperCase()} from ${held.sourceId} → ${magnet.id}`);
-    playClickSound();
+    spawnRippleEffect(magnet.x, magnet.y, "#ffd54f", 42);
+    playTransferSound();
   } else {
     setStatusMessage("Invalid transfer: Target magnet is empty", 1.8);
   }
@@ -1162,6 +1229,30 @@ function drawLevel1Tutorial() {
   ctx.restore();
 }
 
+function updateEffects(dt) {
+  for (let i = gameState.effects.length - 1; i >= 0; i--) {
+    const fx = gameState.effects[i];
+    fx.radius += 90 * dt;
+    fx.alpha -= 1.6 * dt;
+    if (fx.alpha <= 0 || fx.radius >= fx.maxRadius) {
+      gameState.effects.splice(i, 1);
+    }
+  }
+}
+
+function drawEffects() {
+  for (const fx of gameState.effects) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = fx.color;
+    ctx.globalAlpha = Math.max(0, fx.alpha);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function updateHud() {
   const remainingSeeds = gameState.seeds.filter((s) => !s.planted).length;
   hudLevel.textContent = `Level ${gameState.selectedLevel}`;
@@ -1187,6 +1278,7 @@ function render() {
     drawBlockers();
     drawMagnets();
     drawSeeds();
+    drawEffects();
     drawLevel1Tutorial();
 
     // Transfer / validation feedback banner
@@ -1212,6 +1304,7 @@ function gameLoop(now = performance.now()) {
     applyMagnetForces(dt);
     updateBlockers(dt);
     updateSeeds(dt);
+    updateEffects(dt);
     checkSeedPlotCollisions();
   }
 
