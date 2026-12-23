@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 7: Magnet Objects
+// BORROW MAGNET GARDENS - Phase 8: Borrow Mechanic
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -102,6 +102,7 @@ const gameState = {
   plots: [],
   magnets: [],
   plantedCount: 0,
+  borrowedProperty: null, // { sourceId, polarity, strength, range }
 };
 
 let audioCtx = null;
@@ -195,10 +196,12 @@ function createMagnet(template) {
     x: template.x,
     y: template.y,
     radius: 18,
-    polarity: template.polarity, // "attract" | "repel"
+    basePolarity: template.polarity,
+    polarity: template.polarity, // "attract" | "repel" | null (when borrowed)
     strength: template.strength,
     range: template.range,
-    borrowed: false,
+    borrowedOut: false,
+    borrowedFromId: null,
   };
 }
 
@@ -211,6 +214,7 @@ function initLevel(levelNum) {
   gameState.plots = layout.plots.map(createPlot);
   gameState.magnets = layout.magnets.map(createMagnet);
   gameState.plantedCount = 0;
+  gameState.borrowedProperty = null;
 }
 
 playBtn.addEventListener("click", () => {
@@ -515,10 +519,94 @@ function updateSeeds(dt) {
 }
 
 /**
+ * Borrow a property from a magnet, transfer a borrowed property to another magnet,
+ * or reverse/return a borrowed property back to its original magnet.
+ */
+function handleMagnetBorrowAction(magnet) {
+  // Case 1: Player is NOT holding a borrowed property
+  if (!gameState.borrowedProperty) {
+    // If this magnet currently holds a transferred property from another magnet, return it
+    if (magnet.borrowedFromId) {
+      const source = gameState.magnets.find((m) => m.id === magnet.borrowedFromId);
+      if (source) {
+        source.polarity = source.basePolarity;
+        source.borrowedOut = false;
+      }
+      magnet.polarity = magnet.basePolarity;
+      magnet.borrowedFromId = null;
+      playClickSound();
+      return;
+    }
+
+    // Otherwise, borrow this magnet's property if it's available
+    if (!magnet.borrowedOut && magnet.polarity) {
+      gameState.borrowedProperty = {
+        sourceId: magnet.id,
+        polarity: magnet.polarity,
+        strength: magnet.strength,
+        range: magnet.range,
+      };
+      magnet.polarity = null;
+      magnet.borrowedOut = true;
+      playClickSound();
+    }
+    return;
+  }
+
+  // Case 2: Player IS holding a borrowed property
+  const held = gameState.borrowedProperty;
+
+  // Clicking the original source magnet returns the property to it
+  if (magnet.id === held.sourceId) {
+    magnet.polarity = held.polarity;
+    magnet.borrowedOut = false;
+    gameState.borrowedProperty = null;
+    playClickSound();
+    return;
+  }
+
+  // Transfer the borrowed property to this target magnet (if it isn't itself borrowed out)
+  if (!magnet.borrowedOut) {
+    // If target already had another borrowed property, return that one first
+    if (magnet.borrowedFromId) {
+      const prevSource = gameState.magnets.find((m) => m.id === magnet.borrowedFromId);
+      if (prevSource) {
+        prevSource.polarity = prevSource.basePolarity;
+        prevSource.borrowedOut = false;
+      }
+    }
+    magnet.polarity = held.polarity;
+    magnet.strength = held.strength;
+    magnet.range = held.range;
+    magnet.borrowedFromId = held.sourceId;
+    gameState.borrowedProperty = null;
+    playClickSound();
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  if (gameState.screen !== "playing") return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  for (const magnet of gameState.magnets) {
+    if (Math.hypot(mx - magnet.x, my - magnet.y) <= magnet.radius + 10) {
+      handleMagnetBorrowAction(magnet);
+      break;
+    }
+  }
+});
+
+/**
  * Apply magnetic attraction/repulsion forces from active magnets to unplanted seeds.
  */
 function applyMagnetForces(dt) {
   for (const magnet of gameState.magnets) {
+    if (!magnet.polarity || magnet.borrowedOut) continue;
+
     for (const seed of gameState.seeds) {
       if (seed.planted) continue;
 
@@ -542,34 +630,39 @@ function applyMagnetForces(dt) {
  */
 function drawMagnets() {
   for (const magnet of gameState.magnets) {
+    const isBorrowedOut = magnet.borrowedOut || !magnet.polarity;
     const isAttract = magnet.polarity === "attract";
-    const color = isAttract ? "#29b6f6" : "#ef5350";
-    const symbol = isAttract ? "+" : "−";
-    const label = isAttract ? "ATTRACT" : "REPEL";
+    const color = isBorrowedOut ? "#78909c" : isAttract ? "#29b6f6" : "#ef5350";
+    const symbol = isBorrowedOut ? "∅" : isAttract ? "+" : "−";
+    const label = isBorrowedOut
+      ? `${magnet.id}: BORROWED`
+      : `${magnet.id}: ${isAttract ? "ATTRACT" : "REPEL"}${magnet.borrowedFromId ? " (T)" : ""}`;
 
     ctx.save();
-    // Magnetic field range ring
-    ctx.beginPath();
-    ctx.arc(magnet.x, magnet.y, magnet.range, 0, Math.PI * 2);
-    ctx.fillStyle = isAttract ? "rgba(41, 182, 246, 0.06)" : "rgba(239, 83, 80, 0.06)";
-    ctx.fill();
-    ctx.setLineDash([6, 6]);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = isAttract ? "rgba(41, 182, 246, 0.35)" : "rgba(239, 83, 80, 0.35)";
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (!isBorrowedOut) {
+      // Magnetic field range ring
+      ctx.beginPath();
+      ctx.arc(magnet.x, magnet.y, magnet.range, 0, Math.PI * 2);
+      ctx.fillStyle = isAttract ? "rgba(41, 182, 246, 0.06)" : "rgba(239, 83, 80, 0.06)";
+      ctx.fill();
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isAttract ? "rgba(41, 182, 246, 0.35)" : "rgba(239, 83, 80, 0.35)";
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Magnet body
     ctx.beginPath();
     ctx.arc(magnet.x, magnet.y, magnet.radius, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle = isBorrowedOut ? "rgba(120, 144, 156, 0.25)" : color;
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = magnet.borrowedFromId ? "#ffd54f" : "#ffffff";
     ctx.stroke();
 
     // Polarity symbol
-    ctx.fillStyle = "#0d1711";
+    ctx.fillStyle = isBorrowedOut ? "#cfd8dc" : "#0d1711";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "bold 20px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
@@ -578,7 +671,7 @@ function drawMagnets() {
     // Property label below magnet
     ctx.fillStyle = color;
     ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
-    ctx.fillText(`${magnet.id}: ${label}`, magnet.x, magnet.y + magnet.radius + 13);
+    ctx.fillText(label, magnet.x, magnet.y + magnet.radius + 13);
     ctx.restore();
   }
 }
@@ -636,6 +729,15 @@ function render() {
       canvas.width / 2,
       34
     );
+
+    // Borrowed property indicator
+    ctx.textAlign = "right";
+    ctx.font = "bold 13px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    const heldText = gameState.borrowedProperty
+      ? `Borrowed: ${gameState.borrowedProperty.polarity.toUpperCase()} (from ${gameState.borrowedProperty.sourceId})`
+      : "Borrowed: None (Click a magnet)";
+    ctx.fillStyle = gameState.borrowedProperty ? "#ffd54f" : "#a5d6a7";
+    ctx.fillText(heldText, canvas.width - 24, 34);
   }
 }
 
