@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 18: Level 1 Gameplay
+// BORROW MAGNET GARDENS - Phase 19: Level 1 Completion
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -96,6 +96,12 @@ const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
 const soundBtn = document.getElementById("soundBtn");
 const level1Btn = document.getElementById("level1Btn");
 const level2Btn = document.getElementById("level2Btn");
+const levelCompleteScreen = document.getElementById("levelCompleteScreen");
+const completeTitle = document.getElementById("completeTitle");
+const completeScore = document.getElementById("completeScore");
+const unlockNotice = document.getElementById("unlockNotice");
+const nextLevelBtn = document.getElementById("nextLevelBtn");
+const menuBtn = document.getElementById("menuBtn");
 
 const gameState = {
   screen: "start", // "start" | "playing"
@@ -113,6 +119,7 @@ const gameState = {
   statusTimer: 0,
   borrowPoints: 6,
   maxBorrowPoints: 6,
+  score: 0,
 };
 
 let audioCtx = null;
@@ -152,6 +159,10 @@ function updateLevelButtons() {
   level2Btn.setAttribute("aria-disabled", String(!level2Unlocked));
   level2Btn.classList.toggle("locked", !level2Unlocked);
   level2Btn.classList.toggle("active", level2Unlocked && gameState.selectedLevel === 2);
+  const level2Num = level2Btn.querySelector(".level-num");
+  if (level2Num) {
+    level2Num.textContent = level2Unlocked ? "Level 2" : "Level 2 🔒";
+  }
 }
 
 level1Btn.addEventListener("click", () => {
@@ -257,6 +268,22 @@ soundBtn.addEventListener("click", () => {
   if (gameState.soundEnabled) {
     playClickSound();
   }
+});
+
+nextLevelBtn.addEventListener("click", () => {
+  playClickSound();
+  levelCompleteScreen.classList.add("hidden");
+  gameState.selectedLevel = 2;
+  updateLevelButtons();
+  initLevel(2);
+  gameState.screen = "playing";
+});
+
+menuBtn.addEventListener("click", () => {
+  playClickSound();
+  levelCompleteScreen.classList.add("hidden");
+  gameState.screen = "start";
+  startScreen.classList.remove("hidden");
 });
 
 /**
@@ -457,7 +484,27 @@ function drawLevelLayout(levelNum) {
 }
 
 /**
- * Detect seed placement into matching garden plots.
+ * Trigger level completion when all seeds are planted in matching plots.
+ */
+function checkLevelCompletion() {
+  if (gameState.plots.length === 0) return;
+  if (gameState.plantedCount >= gameState.plots.length) {
+    gameState.score = gameState.plantedCount * 100 + gameState.borrowPoints * 50;
+    if (gameState.selectedLevel === 1 && gameState.unlockedLevel < 2) {
+      gameState.unlockedLevel = 2;
+      updateLevelButtons();
+    }
+    completeTitle.textContent = `Level ${gameState.selectedLevel} Completed!`;
+    completeScore.textContent = `Score: ${gameState.score} (Seeds: ${gameState.plantedCount} × 100 + Unused Borrows: ${gameState.borrowPoints} × 50)`;
+    unlockNotice.textContent =
+      gameState.selectedLevel === 1
+        ? "Level 2: Iron Greenhouse Unlocked!"
+        : "All Garden Levels Mastered!";
+    nextLevelBtn.style.display = gameState.selectedLevel === 1 ? "inline-block" : "none";
+    gameState.screen = "complete";
+    levelCompleteScreen.classList.remove("hidden");
+  }
+}
  * Non-matching seeds are gently pushed away.
  */
 function checkSeedPlotCollisions() {
@@ -482,6 +529,7 @@ function checkSeedPlotCollisions() {
           gameState.plantedCount += 1;
           setStatusMessage(`Seed ${seed.id} planted in matching Plot ${plot.id}! ✓`, 1.8);
           playClickSound();
+          checkLevelCompletion();
         } else {
           // Reject non-matching seed with a gentle bounce
           const nx = dist > 0.001 ? dx / dist : -1;
