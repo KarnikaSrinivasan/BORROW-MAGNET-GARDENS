@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 27: Pause and Restart
+// BORROW MAGNET GARDENS - Phase 28: Win and Lose Conditions
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -114,6 +114,9 @@ const hudSelected = document.getElementById("hudSelected");
 const hudBorrowed = document.getElementById("hudBorrowed");
 const pauseBtn = document.getElementById("pauseBtn");
 const restartBtn = document.getElementById("restartBtn");
+const loseScreen = document.getElementById("loseScreen");
+const retryBtn = document.getElementById("retryBtn");
+const loseMenuBtn = document.getElementById("loseMenuBtn");
 
 const gameState = {
   screen: "start", // "start" | "playing"
@@ -381,9 +384,25 @@ pauseBtn.addEventListener("click", () => {
 
 restartBtn.addEventListener("click", () => {
   playClickSound();
+  loseScreen.classList.add("hidden");
   initLevel(gameState.selectedLevel);
   gameState.screen = "playing";
   setStatusMessage("Level Restarted", 1.5);
+});
+
+retryBtn.addEventListener("click", () => {
+  playClickSound();
+  loseScreen.classList.add("hidden");
+  initLevel(gameState.selectedLevel);
+  gameState.screen = "playing";
+});
+
+loseMenuBtn.addEventListener("click", () => {
+  playClickSound();
+  loseScreen.classList.add("hidden");
+  gameHud.classList.add("hidden");
+  gameState.screen = "start";
+  startScreen.classList.remove("hidden");
 });
 
 /**
@@ -609,6 +628,20 @@ function checkLevelCompletion() {
     gameState.screen = "complete";
     playWinSound();
     levelCompleteScreen.classList.remove("hidden");
+  }
+}
+
+function checkLoseCondition() {
+  if (gameState.screen !== "playing") return;
+  if (gameState.borrowPoints > 0 || gameState.borrowedProperty) return;
+  if (gameState.plantedCount >= gameState.plots.length) return;
+
+  const anyMoving = gameState.seeds.some(
+    (s) => !s.planted && (Math.abs(s.vx) > 2 || Math.abs(s.vy) > 2)
+  );
+  if (!anyMoving) {
+    gameState.screen = "lost";
+    loseScreen.classList.remove("hidden");
   }
 }
 
@@ -1318,6 +1351,7 @@ function gameLoop(now = performance.now()) {
     updateSeeds(dt);
     updateEffects(dt);
     checkSeedPlotCollisions();
+    checkLoseCondition();
   }
 
   render();

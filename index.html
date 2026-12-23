@@ -79,6 +79,19 @@
           </div>
         </div>
       </section>
+
+      <!-- Lose / Out of Resources Overlay -->
+      <section id="loseScreen" class="overlay-screen hidden" aria-label="Level Failed">
+        <div class="modal-card">
+          <div class="badge">OUT OF RESOURCES</div>
+          <h2>Garden Stalled!</h2>
+          <p id="loseReason" class="subtitle">You ran out of borrowing points before planting all seeds.</p>
+          <div class="menu-actions">
+            <button id="retryBtn" class="btn btn-primary" type="button">Retry</button>
+            <button id="loseMenuBtn" class="btn btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
   <script src="game.js"></script>
