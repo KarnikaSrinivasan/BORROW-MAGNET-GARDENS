@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 6: Matching Garden Plots
+// BORROW MAGNET GARDENS - Phase 7: Magnet Objects
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -57,6 +57,10 @@ const LEVEL_LAYOUTS = {
       { id: "B", x: 825, y: 276, radius: 26, color: "#80d8ff" },
       { id: "C", x: 825, y: 397, radius: 26, color: "#ff8a80" },
     ],
+    magnets: [
+      { id: "M1", x: 360, y: 190, polarity: "attract", strength: 220, range: 145 },
+      { id: "M2", x: 580, y: 360, polarity: "repel", strength: 220, range: 145 },
+    ],
   },
   2: {
     name: "Iron Greenhouse",
@@ -71,6 +75,11 @@ const LEVEL_LAYOUTS = {
       { id: "B", x: 825, y: 135, radius: 25, color: "#80d8ff" },
       { id: "C", x: 825, y: 325, radius: 25, color: "#ff8a80" },
       { id: "D", x: 825, y: 230, radius: 25, color: "#b388ff" },
+    ],
+    magnets: [
+      { id: "M1", x: 340, y: 165, polarity: "attract", strength: 240, range: 150 },
+      { id: "M2", x: 520, y: 280, polarity: "repel", strength: 240, range: 150 },
+      { id: "M3", x: 640, y: 165, polarity: "attract", strength: 240, range: 150 },
     ],
   },
 };
@@ -91,6 +100,7 @@ const gameState = {
   soundEnabled: true,
   seeds: [],
   plots: [],
+  magnets: [],
   plantedCount: 0,
 };
 
@@ -177,12 +187,29 @@ function createPlot(template) {
 }
 
 /**
+ * Create a magnet object with attraction/repulsion properties.
+ */
+function createMagnet(template) {
+  return {
+    id: template.id,
+    x: template.x,
+    y: template.y,
+    radius: 18,
+    polarity: template.polarity, // "attract" | "repel"
+    strength: template.strength,
+    range: template.range,
+    borrowed: false,
+  };
+}
+
+/**
  * Initialize active level objects.
  */
 function initLevel(levelNum) {
   const layout = LEVEL_LAYOUTS[levelNum] || LEVEL_LAYOUTS[1];
   gameState.seeds = layout.seeds.map(createSeed);
   gameState.plots = layout.plots.map(createPlot);
+  gameState.magnets = layout.magnets.map(createMagnet);
   gameState.plantedCount = 0;
 }
 
@@ -488,8 +515,73 @@ function updateSeeds(dt) {
 }
 
 /**
- * Draw all active seeds with metallic rim and clear identity badge.
+ * Apply magnetic attraction/repulsion forces from active magnets to unplanted seeds.
  */
+function applyMagnetForces(dt) {
+  for (const magnet of gameState.magnets) {
+    for (const seed of gameState.seeds) {
+      if (seed.planted) continue;
+
+      const dx = magnet.x - seed.x;
+      const dy = magnet.y - seed.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 4 && dist < magnet.range) {
+        const falloff = 1 - dist / magnet.range;
+        const dir = magnet.polarity === "attract" ? 1 : -1;
+        const accel = magnet.strength * falloff * dir;
+        seed.vx += (dx / dist) * accel * dt;
+        seed.vy += (dy / dist) * accel * dt;
+      }
+    }
+  }
+}
+
+/**
+ * Draw all magnet objects with color-coded polarity and range indicators.
+ */
+function drawMagnets() {
+  for (const magnet of gameState.magnets) {
+    const isAttract = magnet.polarity === "attract";
+    const color = isAttract ? "#29b6f6" : "#ef5350";
+    const symbol = isAttract ? "+" : "−";
+    const label = isAttract ? "ATTRACT" : "REPEL";
+
+    ctx.save();
+    // Magnetic field range ring
+    ctx.beginPath();
+    ctx.arc(magnet.x, magnet.y, magnet.range, 0, Math.PI * 2);
+    ctx.fillStyle = isAttract ? "rgba(41, 182, 246, 0.06)" : "rgba(239, 83, 80, 0.06)";
+    ctx.fill();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = isAttract ? "rgba(41, 182, 246, 0.35)" : "rgba(239, 83, 80, 0.35)";
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Magnet body
+    ctx.beginPath();
+    ctx.arc(magnet.x, magnet.y, magnet.radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    // Polarity symbol
+    ctx.fillStyle = "#0d1711";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 20px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText(symbol, magnet.x, magnet.y + 1);
+
+    // Property label below magnet
+    ctx.fillStyle = color;
+    ctx.font = "bold 11px 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+    ctx.fillText(`${magnet.id}: ${label}`, magnet.x, magnet.y + magnet.radius + 13);
+    ctx.restore();
+  }
+}
 function drawSeeds() {
   for (const seed of gameState.seeds) {
     ctx.save();
@@ -532,6 +624,7 @@ function render() {
 
   if (gameState.screen === "playing") {
     drawLevelLayout(gameState.selectedLevel);
+    drawMagnets();
     drawSeeds();
 
     ctx.textAlign = "center";
@@ -553,6 +646,7 @@ function gameLoop(now = performance.now()) {
   lastTime = now;
 
   if (gameState.screen === "playing") {
+    applyMagnetForces(dt);
     updateSeeds(dt);
     checkSeedPlotCollisions();
   }
