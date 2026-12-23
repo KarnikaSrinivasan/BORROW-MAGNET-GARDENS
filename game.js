@@ -1,4 +1,4 @@
-// BORROW MAGNET GARDENS - Phase 28: Win and Lose Conditions
+// BORROW MAGNET GARDENS - Phase 30: Final Polish and Delivery
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
